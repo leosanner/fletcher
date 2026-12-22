@@ -1,0 +1,5 @@
+interface:
+  display_name: "Implement"
+  short_description: "Orchestrate one implementer subagent per ticket, in order"
+policy:
+  allow_implicit_invocation: false
