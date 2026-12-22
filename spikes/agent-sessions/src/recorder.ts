@@ -1,0 +1,35 @@
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+// Unredacted: git-ignored, and never to be committed.
+const rawDir = join(import.meta.dirname, "..", "raw");
+
+export type RecordingInfo = {
+  provider: string;
+  scenario: string;
+  model: string;
+  sdkVersion: string;
+};
+
+/**
+ * Starts the recording of one provider and scenario, replacing an earlier one.
+ * Each event is written as it arrives, so an interrupted run keeps its events.
+ */
+export function startRecording(info: RecordingInfo) {
+  const dir = join(rawDir, info.provider);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${info.scenario}.jsonl`);
+  writeFileSync(path, "");
+  writeFileSync(
+    join(dir, `${info.scenario}.meta.json`),
+    `${JSON.stringify({ ...info, startedAt: new Date().toISOString() }, null, 2)}\n`,
+  );
+
+  return {
+    path,
+    record(event: unknown) {
+      const line = { receivedAt: new Date().toISOString(), event };
+      appendFileSync(path, `${JSON.stringify(line)}\n`);
+    },
+  };
+}
