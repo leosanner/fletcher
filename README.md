@@ -25,3 +25,7 @@ To run the built app: `pnpm --filter @fletcher/desktop exec electron .`
 2. A Playwright smoke test (`packages/desktop/e2e/`) that launches the freshly built app and checks that its window shows the React page. A window opens briefly, so it needs a graphical session.
 
 To run one kind only: `pnpm exec vitest run`, or `pnpm build && pnpm --filter @fletcher/desktop test:smoke`.
+
+### CI
+
+Every pull request is checked by GitHub Actions: see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
