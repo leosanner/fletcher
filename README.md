@@ -13,6 +13,15 @@ Requires Node 26 (see `.nvmrc`) and pnpm 11.5.0 (see `packageManager` in `packag
 | `pnpm build` | Build the app into `packages/desktop/out/` |
 | `pnpm typecheck` | Typecheck every package in strict mode |
 | `pnpm lint` | Check linting and formatting with Biome |
-| `pnpm test` | Run the Vitest tests |
+| `pnpm test` | Run the Vitest tests, then build the app and run the smoke test |
 
 To run the built app: `pnpm --filter @fletcher/desktop exec electron .`
+
+### Tests
+
+`pnpm test` runs both kinds of test:
+
+1. Vitest tests (`*.test.ts`).
+2. A Playwright smoke test (`packages/desktop/e2e/`) that launches the freshly built app and checks that its window shows the React page. A window opens briefly, so it needs a graphical session.
+
+To run one kind only: `pnpm exec vitest run`, or `pnpm build && pnpm --filter @fletcher/desktop test:smoke`.

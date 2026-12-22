@@ -83,7 +83,7 @@ Collect token usage and detect native subagent activity when the provider suppor
 | ORM | Drizzle ORM |
 | State management | Zustand |
 | Schema validation | Zod |
-| Testing | Vitest |
+| Testing | Vitest, Playwright |
 | Package management | pnpm workspaces |
 | Agent integrations | Codex SDK, Claude Agent SDK |
 | Desktop communication | Electron IPC |
