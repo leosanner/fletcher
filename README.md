@@ -22,7 +22,7 @@ To run the built app: `pnpm --filter @fletcher/desktop exec electron .`
 `pnpm test` runs both kinds of test:
 
 1. Vitest tests (`*.test.ts`).
-2. A Playwright smoke test (`packages/desktop/smoke/`) that launches the freshly built app and checks that its window shows the React page. A window opens briefly, so it needs a graphical session.
+2. A Playwright smoke test (`packages/desktop/smoke/`) that launches the freshly built app and checks that its window shows the React page and that the preload script loads. A window opens briefly, so it needs a graphical session.
 
 To run one kind only: `pnpm exec vitest run`, or `pnpm build && pnpm --filter @fletcher/desktop test:smoke`.
 
