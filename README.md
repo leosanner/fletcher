@@ -4,7 +4,7 @@ Fletcher: a new way to manage AI agents. 😂
 
 ## Development
 
-Requires Node 26 (see `.nvmrc`) and pnpm 11.5.0 (see `packageManager` in `package.json`).
+Requires Node, at the version in `.nvmrc`, and pnpm, at the version in the `packageManager` field of `package.json`.
 
 | Command | What it does |
 |---|---|
