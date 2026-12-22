@@ -1,0 +1,21 @@
+{
+  "name": "fletcher",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.5.0",
+  "engines": {
+    "node": "^26.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @fletcher/desktop dev",
+    "build": "pnpm --filter @fletcher/desktop build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check",
+    "test": "vitest run && pnpm build && pnpm --filter @fletcher/desktop test:smoke"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

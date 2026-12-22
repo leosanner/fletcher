@@ -74,6 +74,7 @@ Collect token usage and detect native subagent activity when the provider suppor
 |---|---|
 | Desktop application | Electron |
 | Frontend | React, TypeScript, Vite |
+| Desktop build | electron-vite |
 | Styling | Tailwind CSS |
 | Accessible components | Radix primitives (no shadcn/ui) |
 | Canvas | React Flow |
@@ -83,7 +84,8 @@ Collect token usage and detect native subagent activity when the provider suppor
 | ORM | Drizzle ORM |
 | State management | Zustand |
 | Schema validation | Zod |
-| Testing | Vitest |
+| Testing | Vitest, Playwright |
+| Linting and formatting | Biome |
 | Package management | pnpm workspaces |
 | Agent integrations | Codex SDK, Claude Agent SDK |
 | Desktop communication | Electron IPC |
