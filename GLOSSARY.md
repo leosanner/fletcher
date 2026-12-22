@@ -35,6 +35,14 @@ _Avoid_: Worker
 **Role**:
 A job within a workflow that is assigned its own provider and model, such as orchestrator or implementer.
 
+**Session**:
+One continuous conversation with a provider's agent, which can be continued later. A step continues an existing session or starts a new one.
+_Avoid_: Thread, conversation
+
+**Recording**:
+The saved sequence of events from one session.
+_Avoid_: Log, transcript
+
 **Run**:
 One execution of a workflow on a project.
 _Avoid_: Execution, job
@@ -42,6 +50,10 @@ _Avoid_: Execution, job
 **Approval**:
 A point where a workflow waits for the developer before it continues.
 _Avoid_: Gate, checkpoint
+
+**Permission request**:
+A point where an agent asks before taking an action, such as running a command. It belongs to a session; an approval belongs to a workflow.
+_Avoid_: Approval
 
 **Provider**:
 An existing coding agent product that carries out steps, such as Claude Code or Codex.
