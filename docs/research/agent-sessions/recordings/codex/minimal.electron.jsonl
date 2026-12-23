@@ -1,0 +1,9 @@
+{"receivedAt":"2026-12-23T00:18:14.758Z","event":{"type":"thread.started","thread_id":"01a2a043-4ac8-7fa3-981e-09196a117b15"}}
+{"receivedAt":"2026-12-23T00:18:15.372Z","event":{"type":"turn.started"}}
+{"receivedAt":"2026-12-23T00:18:17.070Z","event":{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll run `node --version`.","phase":"commentary"}}}
+{"receivedAt":"2026-12-23T00:18:17.360Z","event":{"type":"item.started","item":{"id":"item_1","type":"tool_call","tool":"exec"}}}
+{"receivedAt":"2026-12-23T00:18:17.460Z","event":{"type":"item.started","item":{"id":"item_2","type":"command_execution","command":"/bin/zsh -lc 'node --version'","aggregated_output":"","exit_code":null,"status":"in_progress"}}}
+{"receivedAt":"2026-12-23T00:18:17.460Z","event":{"type":"item.completed","item":{"id":"item_2","type":"command_execution","command":"/bin/zsh -lc 'node --version'","aggregated_output":"v26.0.0\n","exit_code":0,"status":"completed"}}}
+{"receivedAt":"2026-12-23T00:18:17.462Z","event":{"type":"item.completed","item":{"id":"item_1","type":"tool_call","tool":"exec"}}}
+{"receivedAt":"2026-12-23T00:18:18.533Z","event":{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"v26.0.0","phase":"final_answer"}}}
+{"receivedAt":"2026-12-23T00:18:18.542Z","event":{"type":"turn.completed","usage":{"input_tokens":21772,"cached_input_tokens":20304,"cache_write_input_tokens":0,"output_tokens":48,"reasoning_output_tokens":0}}}

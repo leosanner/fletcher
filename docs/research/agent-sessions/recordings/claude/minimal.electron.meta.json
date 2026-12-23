@@ -1,0 +1,9 @@
+{
+  "provider": "claude",
+  "scenario": "minimal",
+  "model": "claude-sonnet-5-6",
+  "sdkVersion": "0.3.356",
+  "node": "24.24.0",
+  "electron": "45.8.2",
+  "startedAt": "2026-12-23T00:17:49.828Z"
+}

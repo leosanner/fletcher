@@ -1,0 +1,9 @@
+{
+  "provider": "codex",
+  "scenario": "interrupt",
+  "model": "gpt-6.2-sol",
+  "sdkVersion": "0.179.0",
+  "cliVersion": "0.179.0",
+  "node": "26.0.0",
+  "startedAt": "2026-12-23T00:31:25.269Z"
+}
