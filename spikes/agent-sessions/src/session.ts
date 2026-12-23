@@ -49,6 +49,19 @@ export type Provider = {
   run: RunTurn;
 };
 
+// Well beyond any scenario, so that a session that never ends is stopped.
+export const timeoutMs = 180_000;
+
+/** Why a turn that had to fail, and did not, has to stop the run. */
+export function unexpectedSuccess(
+  turn: Turn,
+  succeeded: boolean | undefined,
+): string | undefined {
+  if (turn.expectsFailure === "unknown-model" && succeeded) {
+    return `a session asking for ${turn.model} succeeded`;
+  }
+}
+
 /** The session could not use the subscription login or the model asked for. */
 export class SessionRefused extends Error {}
 

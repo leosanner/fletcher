@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -24,6 +25,8 @@ import {
   type RunTurn,
   SessionRefused,
   type Turn,
+  timeoutMs,
+  unexpectedSuccess,
 } from "./session.ts";
 import { spawnNode } from "./spawn-node.ts";
 
@@ -55,8 +58,8 @@ const loginFiles = ["auth.json", "auth.lock"];
 
 /**
  * An empty home for one session, so that none of the developer's settings,
- * instructions, skills or shell profile are found. The login is linked in, and
- * a refreshed token is written through the link.
+ * instructions, skills or shell profile are found. The login is linked in for
+ * each turn, and a refreshed token is written through the link.
  */
 function sessionHome() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "fletcher-codex-")));
@@ -141,23 +144,20 @@ export const runCodex: RunTurn = async (turn, cwd, recorder) => {
     checkLogin(home.env);
     const codex = new Codex(options(home.env));
     const settings = sessionOptions(cwd, turn);
-    const thread = turn.resume
+    const session = turn.resume
       ? codex.resumeThread(turn.resume, settings)
       : codex.startThread(settings);
 
-    const result = await streamTurn(thread, turn, recorder);
-    if (thread.id) homes.set(thread.id, home);
-    checkSettings(home.codexHome, turn.model ?? codexModel, recorder);
-    return { ...result, sessionId: thread.id ?? undefined };
+    const result = await streamTurn(session, turn, recorder);
+    if (session.id) homes.set(session.id, home);
+    recordSettingsAndCheckModel(home.codexHome, turn, result, recorder);
+    return { ...result, sessionId: session.id ?? undefined };
   } finally {
     home.unlinkLogin();
   }
 };
 
-// Well beyond any scenario, so that a session that never ends is stopped.
-const timeoutMs = 180_000;
-
-async function streamTurn(thread: Thread, turn: Turn, recorder: Recorder) {
+async function streamTurn(session: Thread, turn: Turn, recorder: Recorder) {
   // The SDK has no interrupt: aborting a turn kills the Codex process.
   const interrupt = new AbortController();
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -169,7 +169,7 @@ async function streamTurn(thread: Thread, turn: Turn, recorder: Recorder) {
   let reply: string | undefined;
 
   try {
-    const { events } = await thread.runStreamed(turn.prompt, {
+    const { events } = await session.runStreamed(turn.prompt, {
       signal: AbortSignal.any([interrupt.signal, timeout]),
     });
     for await (const event of events) {
@@ -198,8 +198,8 @@ async function streamTurn(thread: Thread, turn: Turn, recorder: Recorder) {
         if (unknownModel.test(message)) failure = "unknown-model";
         // Model and usage limit failures come before any work, but a login
         // can also expire during it.
-        const asked = failure !== undefined && failure === turn.expectsFailure;
-        if (loginFailure.test(message) || (!worked && !asked)) {
+        const expected = failure && failure === turn.expectsFailure;
+        if (loginFailure.test(message) || (!worked && !expected)) {
           throw new SessionRefused(message);
         }
       }
@@ -220,9 +220,8 @@ async function streamTurn(thread: Thread, turn: Turn, recorder: Recorder) {
     clearTimeout(timer);
   }
 
-  if (turn.expectsFailure === "unknown-model" && succeeded) {
-    throw new SessionRefused(`a session asking for ${turn.model} succeeded`);
-  }
+  const refusal = unexpectedSuccess(turn, succeeded);
+  if (refusal) throw new SessionRefused(refusal);
   return {
     succeeded,
     failure,
@@ -246,9 +245,18 @@ function checkLogin(env: NodeJS.ProcessEnv) {
 
 // Codex's events do not name the model or the approval policy, but its saved
 // session does, for every turn and subagent.
-function checkSettings(codexHome: string, model: string, recorder: Recorder) {
+function recordSettingsAndCheckModel(
+  codexHome: string,
+  turn: Turn,
+  { succeeded }: { succeeded: boolean },
+  recorder: Recorder,
+) {
+  const model = turn.model ?? codexModel;
   const sessions = join(codexHome, "sessions");
-  const turns = readdirSync(sessions, { recursive: true, encoding: "utf8" })
+  const saved = existsSync(sessions)
+    ? readdirSync(sessions, { recursive: true, encoding: "utf8" })
+    : [];
+  const turns = saved
     .filter((path) => path.endsWith(".jsonl"))
     .flatMap((path) =>
       readFileSync(join(sessions, path), "utf8").trim().split("\n"),
@@ -265,7 +273,9 @@ function checkSettings(codexHome: string, model: string, recorder: Recorder) {
   });
 
   const used = turns.map((payload) => payload.model);
-  if (used.length === 0 || used.some((name) => name !== model)) {
+  // A turn stopped early may not have saved its model yet.
+  const unconfirmed = succeeded && used.length === 0;
+  if (unconfirmed || used.some((name) => name !== model)) {
     throw new SessionRefused(
       `the session ran on ${used.join(", ") || "an unknown model"}, not ${model}`,
     );

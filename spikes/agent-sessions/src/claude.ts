@@ -16,6 +16,8 @@ import {
   type RunTurn,
   SessionRefused,
   type Turn,
+  timeoutMs,
+  unexpectedSuccess,
 } from "./session.ts";
 
 export const claudeModel = "claude-sonnet-5-6";
@@ -74,9 +76,6 @@ function options(cwd: string, turn: Turn, canUseTool: CanUseTool): Options {
     maxTurns: 20,
   };
 }
-
-// Well beyond any scenario, so that a session that never ends is stopped.
-const timeoutMs = 180_000;
 
 export const runClaude: RunTurn = async (turn, cwd, recorder) => {
   const model = turn.model ?? claudeModel;
@@ -191,9 +190,7 @@ export const runClaude: RunTurn = async (turn, cwd, recorder) => {
     finished.resolve();
   }
   if (!accepted) refusal ??= "the session ended before the login was checked";
-  if (turn.expectsFailure === "unknown-model" && succeeded) {
-    refusal ??= `a session asking for ${turn.model} succeeded`;
-  }
+  refusal ??= unexpectedSuccess(turn, succeeded);
 
   if (refusal) throw new SessionRefused(refusal);
   return {

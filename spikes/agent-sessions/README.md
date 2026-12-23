@@ -26,7 +26,7 @@ pnpm spike:electron codex minimal
 
 Both providers get the same prompts and sample. With Codex, `permission` reports that no request was raised and exits with 1.
 
-A recording holds one scenario, both turns of it where there are two. Each line has `receivedAt` and either `event`, in the provider's own format, or `host`: what the spike did or saw, such as a permission request, which Claude raises through a callback and not in its events, or an interrupt. The command exits with 0 when the scenario went as it expects: `continue` has to repeat the code word, `permission` and `interrupt` must not leave their file, and `error` has to fail because of the model. A session is also stopped after three minutes. For Codex, `saved_settings` lists the model and approval policy of every turn so far in the saved session, subagents included, because its events name neither. `host` lines hold local paths too, so they are redacted like events, and are not events to count.
+A recording holds one scenario, both turns of it where there are two. Each line has `receivedAt` and either `event`, in the provider's own format, or `host`: what the spike did or saw, such as a permission request, which Claude raises through a callback and not in its events, or an interrupt. The command exits with 0 when the scenario went as it expects: `continue` has to repeat the code word, `permission` and `interrupt` must not leave their file, and `error` has to fail because of the model. A session is also stopped after three minutes. A run that the runner stops ends with a `stopped` line saying why. For Codex, `saved_settings` lists the model and approval policy of every turn so far in the saved session, subagents included, because its events name neither. `host` lines hold local paths too, so they are redacted like events, and are not events to count.
 
 `minimal` is one short command, for comparing Node with Electron. `spike:electron` builds `src/electron-main.ts` with electron-vite and runs the same session from that main process, with no window. It is a separate Electron app, so `packages/desktop` is unchanged; it uses the Electron binary that installing `packages/desktop` downloads.
 
@@ -36,8 +36,8 @@ Each session works in a new copy of `sample-repo/` in the system's temporary dir
 
 ## What differs with Codex
 
-- **Continue:** the saved session is in the temporary `CODEX_HOME` of the first turn, so continuing needs that home again, not only the session id. Resumed turns, like subagents, kept the sandbox of the first. `turn.completed` reports the session's totals so far, not the turn's.
-- **Interrupt:** the SDK has no interrupt. Aborting the turn's signal kills the Codex process, and the stream throws. No event ends the turn or the running command. The command did not finish, and the session could be continued.
+- **Continue:** the saved session is in the temporary `CODEX_HOME` of the first turn, so continuing needs that home again, not only the session id. The runner passes the same settings again on every resume; whether a session keeps them without that was not tried. `turn.completed` reports the session's totals so far, not the turn's.
+- **Interrupt:** the SDK has no interrupt. Aborting the turn's signal kills the Codex process, and the stream throws. No event ends the turn or the `command_execution` item. The `tool_call` item around the command (`exec`) does complete, which does not mean the command did. The command did not finish, and the session could be continued.
 - **Error:** an unknown model brings a warning item, then `error` and `turn.failed`, and then the stream throws. Claude names the failure in a field; Codex only in the message.
 - **Subagent:** the stream has the `spawn_agent` and `wait` calls and a `sub_agent_activity` item when it completes. The subagent's messages, commands and tokens are not in it: the parent's usage leaves them out. Its saved session has them.
 

@@ -55,6 +55,7 @@ export async function runScenario(args: string[]): Promise<number> {
     return problem ? 1 : 0;
   } catch (error) {
     if (!(error instanceof SessionRefused)) throw error;
+    recording.note({ type: "stopped", message: error.message });
     console.error(
       [
         `Stopped: ${error.message}.`,
