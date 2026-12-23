@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { type Fields, fields, isObject } from "./json.ts";
 
-// The parts of the report that are computed from the recordings. Data a
-// provider does not supply is "missing": nothing is estimated.
+// The report: the parts computed from the recordings, where data a provider
+// does not supply is "missing" and nothing is estimated, and the parts judged
+// by hand, which have to cite them.
 
 const missing = z.literal("missing");
 const orMissing = <T extends z.ZodType>(schema: T) =>
@@ -375,13 +376,13 @@ function checkCitations(
       .filter(({ path }) => path.endsWith(".jsonl"))
       .map(({ path, lines }) => [publishedPath(path), lines.length]),
   );
-  const missing = [...capabilities, ...differences]
+  const unresolved = [...capabilities, ...differences]
     .flatMap((judgment) => judgment.evidence)
     .filter(({ recording, line }) => line > (lengths.get(recording) ?? 0))
     .map(({ recording, line }) => `${recording}:${line}`);
-  if (missing.length) {
+  if (unresolved.length) {
     throw new Error(
-      `The report cites what is not there: ${missing.join(", ")}`,
+      `The report cites what is not there: ${unresolved.join(", ")}`,
     );
   }
 }
