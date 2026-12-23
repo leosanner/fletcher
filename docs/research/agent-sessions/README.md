@@ -33,6 +33,8 @@ All sessions were on macOS (Darwin 25.6.0, arm64), one at a time, on 23 December
 
 Every scenario did what it asks for both providers, except `permission` with Codex, where no request was raised.
 
+A scenario's `outcome` in the report means only how the session ended, not whether the scenario did what it asks. Codex's `permission` is `succeeded` because its session ended normally, although no permission request was raised. An `error` scenario that works ends `failed`.
+
 ## Capabilities
 
 | Capability | Claude | Codex |
@@ -49,12 +51,12 @@ Every scenario did what it asks for both providers, except `permission` with Cod
 
 In these short sessions, the first output of a turn arrived about 0.7 to 1.3 seconds after the turn's first event with Claude, and 2.1 to 2.7 seconds with Codex. A turn that failed on an unknown model is left out of Codex's figure.
 
-**Claude.** A turn starts with `system/init` and `system/status`. Each model message is a run of `stream_event` lines (`message_start`, then per block `content_block_start`, deltas, `content_block_stop`, then `message_delta` and `message_stop`). The whole block also arrives as an `assistant` event, just before its `content_block_stop` (`claude/continue:7`). A tool call is a `tool_use` block, and its result a `user` event (`claude/minimal:9,14`). A `rate_limit_event` arrives after a model message, and `result` ends the turn (`claude/fix-bug:109`). A subagent adds `system/task_*` events (`claude/subagent:33,38,50,51`).
+**Claude.** A turn starts with `system/init` and `system/status`. Each model message is a run of `stream_event` lines (`message_start`, then per block `content_block_start`, deltas, `content_block_stop`, then `message_delta` and `message_stop`). The whole block also arrives as an `assistant` event, just before its `content_block_stop` (`claude/continue:7`). A tool call is a `tool_use` block, and its result a `user` event (`claude/minimal:9,14`). A `rate_limit_event` arrives after a model message (`claude/fix-bug:20`), and `result` ends the turn (`claude/fix-bug:109`). A subagent adds `system/task_*` events (`claude/subagent:33,38,50,51`).
 
 - The `usage` on an `assistant` event is not final: it shows fewer output tokens than the `message_delta` that follows (`claude/permission:14,16`). Take usage from `result`, from `model_usage_since_last_result`: its plain `usage` field leaves out subagents and side models (`claude/subagent:79`).
 - Thinking blocks arrived with empty text and an opaque signature, a string that is redacted in the recordings (`claude/fix-bug:40,41`).
 
-**Codex.** `thread.started`, `turn.started`, then items, then `turn.completed`. An item has `item.started` and `item.completed`, except messages and errors, which only complete (`codex/fix-bug:3,5,6`). The item types seen were `agent_message` (with `phase` either `commentary` or `final_answer`), `tool_call`, `command_execution`, `file_change`, `collab_tool_call`, `sub_agent_activity` and `error`. A command or file change sits inside a `tool_call` named `exec` (`codex/minimal:4,5,6,7`).
+**Codex.** `thread.started`, `turn.started`, then items, then `turn.completed`. An item has `item.started` and `item.completed`, except messages and errors, which only complete (`codex/fix-bug:3,5,6`, `codex/error:2`). The item types seen were `agent_message` (with `phase` either `commentary` or `final_answer`), `tool_call`, `command_execution`, `file_change`, `collab_tool_call`, `sub_agent_activity` and `error`. A command or file change sits inside a `tool_call` named `exec` (`codex/minimal:4,5,6,7`, `codex/fix-bug:14,15`).
 
 - No event has a time, so arrival time is all there is.
 - `thread.started` carries only the session's id, and no event names the model. Claude's `system/init` names the model, working directory, permission mode, tools, skills and subagent types, on every turn (`claude/continue:1,14`).
@@ -65,6 +67,8 @@ In these short sessions, the first output of a turn arrived about 0.7 to 1.3 sec
 ## Continuing a session
 
 Both continue by id (`claude/continue:13,20`, `codex/continue:6,9`). Claude saves the session under the developer's own Claude configuration. Codex saves it in `CODEX_HOME`, which the spike makes anew for each session and reuses to continue it. Where each saves it comes from how the spike was set up, not from the events. The spike passed the same settings on every resume, so whether a session keeps them without that is not known.
+
+Continuing a session after the app or runner restarts was never tried. Both turns ran in one process, and Codex's home was kept only for that run.
 
 ## Permission requests
 
@@ -100,11 +104,15 @@ With a model that does not exist, Claude still starts, then sends a synthetic as
 | Reported | On each `result`, per model | On `turn.completed`, one set |
 | Scope | The turn (`model_usage_since_last_result`) | The session so far |
 | Cached input | Counted apart from input | Included in input |
-| Subagents | Included | Left out |
+| Subagents | Included | Not established |
 | Interrupted turn | Reported | Not reported |
 | Price | A list price in US dollars | None |
 
-The report computes each Codex turn as the difference between running totals, and marks it `missing` where an earlier total is absent. That Codex leaves subagents out was read from a saved session when the spike ran (#13); no recording shows it.
+The report computes each Codex turn as the difference between running totals, and marks it `missing` where an earlier total is absent.
+
+In Codex's `interrupt`, both turns' own usage is `missing`, yet the scenario has a total. It is the running total on the only `turn.completed`, after the second turn (`codex/interrupt:15`). The interrupted turn reported nothing (`codex/interrupt:6,7,8`), so whether the total includes its tokens cannot be established from the recording.
+
+**Unverified observation:** Codex's usage may leave out subagents. This was read from a saved session when the spike ran (#13), no recording shows it, and it is not one of the judgments.
 
 Claude also reports how much of the subscription's five-hour and seven-day windows is used, when each resets and the overage status (`claude/minimal:13`); Codex reports nothing like it. In `rate_limit_info`, `status`, `rateLimitType` and each window's `status` are kept. The redacted fields are, as the SDK sends them: `utilization` and `resetsAt` numbers, `overageStatus` and `overageDisabledReason` strings, and `isUsingOverage` a boolean.
 
@@ -112,7 +120,9 @@ Claude also reports how much of the subscription's five-hour and seven-day windo
 
 Claude's subagent ran in the foreground on Sonnet. Its start, progress, prompt, tool calls, results, report and completion are all in the parent's stream (`claude/subagent:33,35,38,39,40,51`). Its messages carry `parent_tool_use_id`; the `task_*` events name the call as `tool_use_id`, or only the task. Its messages arrive whole.
 
-For Codex the stream has only `spawn_agent`, `wait` and a completion notice (`codex/subagent:4,6,7`). What the subagent did and the tokens it used are only in its saved session, as seen when the spike ran and not in any recording.
+For Codex the stream has only `spawn_agent`, `wait` and a completion notice (`codex/subagent:4,6,7`). What the subagent did and the tokens it used are not in the stream.
+
+**Unverified observation:** they are in its saved session, as seen when the spike ran. No recording shows it.
 
 ## Node and Electron
 
@@ -146,6 +156,7 @@ The ADR's caveat still stands: whether others may use Claude's subscription logi
 - Packaging the app, bundling the SDKs into the main process, and a real launch from Finder
 - Windows and Linux
 - A login that is missing or expires, in a recorded session, and errors other than an unknown model (limits reached, network)
+- Continuing a session after the app or runner restarts
 - Allowing a permission request, and a Claude request for a command
 - A successful edit with Claude's file tools: in `fix-bug` Claude edited with a shell command
 - Interrupting while text is being written, or during a subagent
@@ -157,6 +168,8 @@ The ADR's caveat still stands: whether others may use Claude's subscription logi
 
 ## Reading the recordings
 
-Each line has `receivedAt`, the time the spike received it, and either `event`, in the provider's own format, or `host`, what the spike did or saw (a permission request, an interrupt, a thrown error). `*.meta.json` names the model and SDK version. The three files in `recordings/attempts/` have none: they were one-off edits of the runner, on the Codex version above. Values in angle brackets, such as `<TMPDIR_1>`, are redactions, listed per file in the report. Besides paths and names, they stand for usage levels, reset times, overage status and reason, the login's expiry time (`credential_expires_at`), thinking signatures, process ids in socket paths, the numeric user id in temporary paths, and the local file times in a directory listing (`codex/fix-bug:6`). A redacted field keeps its name and place, but a number or boolean becomes a string. A signature streamed in pieces is in its first piece, and the other pieces are empty. List prices and session, thread, message and request ids are kept.
+Each line has `receivedAt`, the time the spike received it, and either `event`, in the provider's own format, or `host`, what the spike did or saw (a permission request, an interrupt, a thrown error). `*.meta.json` names the model and SDK version. The files in `recordings/attempts/` have none (see below). Values in angle brackets, such as `<TMPDIR_1>`, are redactions, listed per file in the report. Besides paths and names, they stand for usage levels, reset times, overage status and reason, the login's expiry time (`credential_expires_at`), thinking signatures, process ids in socket paths, the numeric user id in temporary paths, and the local file times in a directory listing (`codex/fix-bug:6`). A redacted field keeps its name and place, but a number or boolean becomes a string. A signature streamed in pieces is in its first piece, and the other pieces are empty. List prices and session, thread, message and request ids are kept.
+
+The three files in `recordings/attempts/` are side attempts at a Codex permission request, made by one-off edits of the runner or the prompt. They are kept because they are the evidence for the `never`, `on-request` command and `untrusted` rows under [Permission requests](#permission-requests). In the first two, the `saved_settings` line shows `gpt-6.2-sol` (`attempts/permission.never-edit:8`, `attempts/permission.on-request-command:10`). In the third, Codex did not start, so no model ran. None of the three names an SDK version. That it was 0.179.0 rests on the spike's `package.json` at `c3e3fa1`, which pins it, and on the note in #13 that reports these attempts.
 
 The code that made them was removed before merge. It is in `spikes/agent-sessions/` at commit `c3e3fa1`, one of the commits of the pull request, and `git show c3e3fa1:spikes/agent-sessions/README.md` explains how it ran; if a clone lacks the commit, as after a squash or rebase merge, run `git fetch origin c3e3fa1789e753d159cc6b6e4fdb57817a34eb92` first. These are single short sessions: they show what can happen, not how often or how fast.

@@ -4,7 +4,7 @@
       "provider": "claude",
       "capability": "login",
       "status": "supported",
-      "note": "Ran on the subscription login with no API key, from plain Node and from an unpackaged Electron main process started from a terminal. The session says it uses no API key and reports the subscription's five-hour window. A login failure was not recorded.",
+      "note": "Ran on the subscription login with no API key, from plain Node and from an unpackaged Electron main process started from a terminal. The session says it uses no API key and reports the subscription's five-hour window. A login failure was not recorded. Which host ran a session comes from the spike's setup and the .meta.json files, not from the cited events.",
       "evidence": [
         {
           "recording": "recordings/claude/fix-bug.jsonl",
@@ -28,11 +28,19 @@
       "provider": "claude",
       "capability": "continue",
       "status": "supported",
-      "note": "A second turn, resuming by session id from the same directory, repeated a code word given in the first. Resuming from another directory was not tried.",
+      "note": "A second turn, resuming by session id from the same directory, repeated a code word given in the first. Resuming from another directory was not tried. Continuing after the app or runner restarts was never tried: the spike's code ran both turns in one process.",
       "evidence": [
         {
           "recording": "recordings/claude/continue.jsonl",
+          "line": 1
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
           "line": 13
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 14
         },
         {
           "recording": "recordings/claude/continue.jsonl",
@@ -168,7 +176,11 @@
         },
         {
           "recording": "recordings/claude/permission.jsonl",
-          "line": 5
+          "line": 6
+        },
+        {
+          "recording": "recordings/claude/permission.jsonl",
+          "line": 14
         },
         {
           "recording": "recordings/claude/fix-bug.jsonl",
@@ -204,7 +216,7 @@
       "provider": "codex",
       "capability": "continue",
       "status": "supported",
-      "note": "A second turn, resuming by session id, repeated a code word given in the first. The spike reuses the first turn's CODEX_HOME, where the session is saved; that comes from its code, not from the events.",
+      "note": "A second turn, resuming by session id, repeated a code word given in the first. The spike reuses the first turn's CODEX_HOME, where the session is saved; that comes from its code, not from the events. Continuing after the app or runner restarts was never tried: the spike's code ran both turns in one process, and kept Codex's home only for that run.",
       "evidence": [
         {
           "recording": "recordings/codex/continue.jsonl",
@@ -243,8 +255,16 @@
           "line": 6
         },
         {
+          "recording": "recordings/attempts/permission.never-edit.jsonl",
+          "line": 8
+        },
+        {
           "recording": "recordings/attempts/permission.on-request-command.jsonl",
           "line": 6
+        },
+        {
+          "recording": "recordings/attempts/permission.on-request-command.jsonl",
+          "line": 10
         },
         {
           "recording": "recordings/attempts/permission.untrusted-edit.jsonl",
@@ -256,8 +276,12 @@
       "provider": "codex",
       "capability": "interrupt",
       "status": "partial",
-      "note": "There is no interrupt call: aborting the turn kills the Codex process and the stream throws. No event ends the turn or the command, the tool call around the command completes anyway, and the turn reports no usage. The command did not leave its file, and the session could be continued.",
+      "note": "There is no interrupt call: aborting the turn kills the Codex process and the stream throws. No event ends the turn or the command, the tool call around the command completes anyway, and the turn reports no usage. Whether the session's later running total includes that turn's tokens cannot be established from the recording. The command did not leave its file, and the session could be continued.",
       "evidence": [
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 5
+        },
         {
           "recording": "recordings/codex/interrupt.jsonl",
           "line": 6
@@ -277,6 +301,10 @@
         {
           "recording": "recordings/codex/interrupt.jsonl",
           "line": 14
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 15
         }
       ]
     },
@@ -284,7 +312,7 @@
       "provider": "codex",
       "capability": "subagents",
       "status": "partial",
-      "note": "Only the spawn and wait calls and a completion notice are in the stream. The subagent's messages, commands and token usage are not. That the parent's usage also leaves its tokens out was read from the saved session when the spike ran (issue #13); no recording shows it.",
+      "note": "Only the spawn and wait calls and a completion notice are in the stream. The subagent's messages, commands and token usage are not. Unverified observation, not part of this judgment: the parent's usage may also leave the subagent's tokens out. That was read from a saved session when the spike ran (issue #13), and no recording shows it.",
       "evidence": [
         {
           "recording": "recordings/codex/subagent.jsonl",
@@ -308,7 +336,7 @@
       "provider": "codex",
       "capability": "token usage",
       "status": "partial",
-      "note": "turn.completed carries the session's running total, so a turn's share is a difference. An interrupted turn reports none, and there is no split by model and no price. Subagents are left out, which was read from a saved session (issue #13) and is not in a recording.",
+      "note": "turn.completed carries the session's running total, so a turn's share is a difference. An interrupted turn reports none, and there is no split by model and no price. Whether a later running total includes an interrupted turn's tokens cannot be established from the recording. Unverified observation, not part of this judgment: subagents' tokens may be left out. That was read from a saved session when the spike ran (issue #13), and no recording shows it.",
       "evidence": [
         {
           "recording": "recordings/codex/continue.jsonl",
@@ -320,11 +348,15 @@
         },
         {
           "recording": "recordings/codex/interrupt.jsonl",
-          "line": 15
+          "line": 6
         },
         {
-          "recording": "recordings/codex/subagent.jsonl",
-          "line": 11
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 8
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 15
         }
       ]
     },
@@ -426,6 +458,10 @@
         },
         {
           "recording": "recordings/claude/minimal.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/claude/minimal.jsonl",
           "line": 9
         },
         {
@@ -451,6 +487,14 @@
         {
           "recording": "recordings/codex/minimal.jsonl",
           "line": 8
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 14
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 15
         }
       ]
     },
@@ -542,6 +586,10 @@
         },
         {
           "recording": "recordings/codex/error.jsonl",
+          "line": 2
+        },
+        {
+          "recording": "recordings/codex/error.jsonl",
           "line": 4
         },
         {
@@ -558,7 +606,7 @@
       "topic": "Subagents",
       "claude": "The subagent's prompt, tool calls, results and report are in the parent's stream, with task events for progress.",
       "codex": "The parent's stream has the spawn and wait calls and a completion notice.",
-      "impact": "Watching subagents is detailed for Claude and only start and end for Codex, unless the saved session is read.",
+      "impact": "Watching subagents is detailed for Claude and only start and end for Codex, going by the parent's stream.",
       "evidence": [
         {
           "recording": "recordings/claude/subagent.jsonl",
@@ -577,6 +625,10 @@
           "line": 40
         },
         {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 51
+        },
+        {
           "recording": "recordings/codex/subagent.jsonl",
           "line": 4
         },
@@ -593,8 +645,8 @@
     {
       "topic": "Token usage",
       "claude": "Per turn and per model, with a price. Input leaves out cache reads and writes; subagents and side models are included.",
-      "codex": "The session's running total. Input includes cached input. Subagents are left out, as read from a saved session (issue #13), not from a recording.",
-      "impact": "Store usage with its provider and do not add or compare the numbers without converting them. Codex totals are incomplete where subagents ran.",
+      "codex": "The session's running total. Input includes cached input. Whether subagents' tokens are included is not established. Unverified observation: they may be left out, as read from a saved session when the spike ran (issue #13); no recording shows it.",
+      "impact": "Store usage with its provider and do not add or compare the numbers without converting them. Do not assume that a Codex total covers subagents or an interrupted turn.",
       "evidence": [
         {
           "recording": "recordings/claude/continue.jsonl",
@@ -606,11 +658,11 @@
         },
         {
           "recording": "recordings/codex/continue.jsonl",
-          "line": 10
+          "line": 4
         },
         {
-          "recording": "recordings/codex/subagent.jsonl",
-          "line": 11
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 10
         }
       ]
     },
@@ -633,7 +685,7 @@
     {
       "topic": "Confinement and the command environment",
       "claude": "The session runs sandboxed with acceptEdits, and an allowed command is marked as accepted by configuration. The spike turns the settings sources off, which the events do not show.",
-      "codex": "The spike gives it an empty HOME and CODEX_HOME in place of the developer's settings, which the events do not show. Commands run in a login shell, sandboxed, which here made git on macOS print cache warnings.",
+      "codex": "The spike gives it an empty HOME and CODEX_HOME in place of the developer's settings, which the events do not show. Commands run in a sandboxed login shell, where git on macOS printed cache warnings and errors.",
       "impact": "Each adapter needs its own way to isolate a session and to set the environment its commands get.",
       "evidence": [
         {
@@ -651,12 +703,20 @@
         {
           "recording": "recordings/codex/fix-bug.jsonl",
           "line": 6
+        },
+        {
+          "recording": "recordings/claude/fix-bug.jsonl",
+          "line": 36
+        },
+        {
+          "recording": "recordings/attempts/permission.on-request-command.jsonl",
+          "line": 6
         }
       ]
     },
     {
       "topic": "Identifiers within a session",
-      "claude": "Messages and tool calls have ids that differ from turn to turn, and every event carries the session id.",
+      "claude": "Messages have ids that differ from turn to turn, tool calls have ids of their own, and every event carries the session id.",
       "codex": "Item ids start again at item_0 on a resumed turn. thread.started names the session; item and turn events do not, apart from the subagent calls, which name the sender.",
       "impact": "Fletcher cannot key events by Codex's item id alone; it needs the turn too.",
       "evidence": [
@@ -683,6 +743,10 @@
         {
           "recording": "recordings/codex/subagent.jsonl",
           "line": 4
+        },
+        {
+          "recording": "recordings/claude/minimal.jsonl",
+          "line": 9
         }
       ]
     }
@@ -1244,7 +1308,9 @@
         "item.completed/tool_call": 1,
         "turn.completed": 1
       },
-      "notes": []
+      "notes": [
+        "The token usage is the session's running total at line 15, the only turn.completed. The interrupted turn reported none, and whether the total includes its tokens cannot be established from the recording."
+      ]
     },
     {
       "provider": "codex",
@@ -1367,7 +1433,9 @@
         "item.completed/tool_call": 1,
         "turn.completed": 1
       },
-      "notes": []
+      "notes": [
+        "`outcome` says only how the session ended. No permission request was raised, so the scenario did not do what it asks."
+      ]
     },
     {
       "provider": "codex",
@@ -1408,7 +1476,9 @@
         "item.completed/sub_agent_activity": 1,
         "turn.completed": 1
       },
-      "notes": ["The token usage leaves out the subagents'."]
+      "notes": [
+        "Unverified: the token usage may leave out the subagents'. That was read from a saved session when the spike ran (issue #13), and no recording shows it."
+      ]
     }
   ],
   "redactions": [
