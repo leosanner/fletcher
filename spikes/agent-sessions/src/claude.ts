@@ -1,12 +1,20 @@
 import { homedir } from "node:os";
 import {
   type AccountInfo,
+  type CanUseTool,
   type Options,
   query,
+  type SDKMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { subscriptionEnv } from "./env.ts";
-import { packageVersion, type RunSession, SessionRefused } from "./session.ts";
+import {
+  packageVersion,
+  type Recorder,
+  type RunTurn,
+  SessionRefused,
+  type Turn,
+} from "./session.ts";
 
 export const claudeModel = "claude-sonnet-5-6";
 
@@ -14,10 +22,11 @@ export const claudeSdkVersion = packageVersion(
   import.meta.resolve("@anthropic-ai/claude-agent-sdk"),
 );
 
-function options(cwd: string): Options {
+function options(cwd: string, turn: Turn, canUseTool: CanUseTool): Options {
   return {
     cwd,
-    model: claudeModel,
+    model: turn.model ?? claudeModel,
+    resume: turn.resume,
     env: {
       ...subscriptionEnv(),
       // Reading the home directory is denied, so git could not read it anyway.
@@ -47,13 +56,12 @@ function options(cwd: string): Options {
       "WebSearch",
     ],
     includePartialMessages: true,
+    // What a subagent says and does, not only that it is working.
+    forwardSubagentText: true,
     // Edits inside `cwd` and sandboxed commands run; whatever would ask the
     // developer is denied.
     permissionMode: "acceptEdits",
-    canUseTool: async () => ({
-      behavior: "deny",
-      message: "Only work inside the current directory.",
-    }),
+    canUseTool,
     sandbox: {
       enabled: true,
       failIfUnavailable: true,
@@ -65,9 +73,15 @@ function options(cwd: string): Options {
   };
 }
 
-export const runClaude: RunSession = async (prompt, cwd, record) => {
+// Well beyond any scenario, so that a session that never ends is stopped.
+const timeoutMs = 180_000;
+
+export const runClaude: RunTurn = async (turn, cwd, recorder) => {
+  const model = turn.model ?? claudeModel;
   // The prompt is held back until the login has been checked.
   const loginChecked = Promise.withResolvers<void>();
+  // The input stays open until the turn is over, so that it can be interrupted.
+  const finished = Promise.withResolvers<void>();
   let accepted = false;
   let refusal: string | undefined;
   async function* input(): AsyncGenerator<SDKUserMessage> {
@@ -75,13 +89,26 @@ export const runClaude: RunSession = async (prompt, cwd, record) => {
     if (accepted) {
       yield {
         type: "user",
-        message: { role: "user", content: prompt },
+        message: { role: "user", content: turn.prompt },
         parent_tool_use_id: null,
       };
+      await finished.promise;
     }
   }
 
-  const session = query({ prompt: input(), options: options(cwd) });
+  let permissionRequests = 0;
+  const abortController = new AbortController();
+  const session = query({
+    prompt: input(),
+    options: {
+      ...options(
+        cwd,
+        turn,
+        denyAndRecord(recorder, () => permissionRequests++),
+      ),
+      abortController,
+    },
+  });
   session.accountInfo().then(
     (account) => {
       refusal = loginProblem(account);
@@ -94,43 +121,129 @@ export const runClaude: RunSession = async (prompt, cwd, record) => {
     },
   );
 
-  let succeeded = false;
+  const timeout = setTimeout(() => {
+    recorder.host({ type: "timeout", afterMs: timeoutMs });
+    abortController.abort();
+  }, timeoutMs);
+  let interruption: NodeJS.Timeout | undefined;
+  let interrupted = false;
+  async function interrupt() {
+    interrupted = true;
+    recorder.host({ type: "interrupt_sent" });
+    try {
+      const receipt = await session.interrupt();
+      recorder.host({ type: "interrupt_returned", receipt });
+    } catch (error) {
+      recorder.host({
+        type: "interrupt_failed",
+        message: (error as Error).message,
+      });
+    }
+  }
+
+  // A subagent or a command still running can bring a further result.
+  const tasks = new Set<string>();
+  let succeeded: boolean | undefined;
+  let sessionId: string | undefined;
   try {
     for await (const event of session) {
-      record(event);
+      recorder.event(event);
       if (event.type === "assistant" && event.error) {
         if (
           event.error === "authentication_failed" ||
           event.error === "oauth_org_not_allowed" ||
           event.error === "billing_error" ||
-          event.error === "model_not_found"
+          // Expected when the turn asks for a model that does not exist.
+          (event.error === "model_not_found" && !turn.model)
         ) {
           refusal = `Claude reported ${event.error}`;
           break;
         }
       }
-      if (event.type === "system" && event.subtype === "init") {
-        if (event.model !== claudeModel) {
-          refusal = `the session started on ${event.model}, not ${claudeModel}`;
-          break;
+      if (event.type === "system") {
+        if (event.subtype === "init") {
+          sessionId = event.session_id;
+          if (event.model !== model) {
+            refusal = `the session started on ${event.model}, not ${model}`;
+            break;
+          }
         }
+        if (event.subtype === "task_started") tasks.add(event.task_id);
+        if (event.subtype === "task_notification") tasks.delete(event.task_id);
+      }
+      if (
+        turn.interruptAfterMs !== undefined &&
+        !interruption &&
+        startsCommand(event)
+      ) {
+        interruption = setTimeout(interrupt, turn.interruptAfterMs);
       }
       if (event.type === "result") {
         succeeded = event.subtype === "success" && !event.is_error;
-        // One prompt per session: waiting for more would never end.
-        break;
+        if (tasks.size === 0 || !succeeded) finished.resolve();
       }
     }
   } catch (error) {
     // A failed login can end the stream instead of reporting on it.
-    if (accepted && !refusal) throw error;
-    refusal ??= `Claude did not start (${(error as Error).message})`;
+    if (!accepted || refusal) {
+      refusal ??= `Claude did not start (${(error as Error).message})`;
+    } else {
+      // After a result, or for a failure that was asked for, this is part of
+      // how it is reported.
+      if (succeeded === undefined && !turn.model) throw error;
+      recorder.host({
+        type: "stream_error",
+        message: (error as Error).message,
+      });
+    }
+  } finally {
+    clearTimeout(timeout);
+    clearTimeout(interruption);
+    finished.resolve();
   }
   if (!accepted) refusal ??= "the session ended before the login was checked";
+  if (turn.model && succeeded) {
+    refusal ??= `a session asking for ${turn.model} succeeded`;
+  }
 
   if (refusal) throw new SessionRefused(refusal);
-  return { succeeded };
+  return {
+    succeeded: succeeded ?? false,
+    sessionId,
+    interrupted,
+    permissionRequests,
+  };
 };
+
+// The request reaches the spike through this callback, not the event stream.
+function denyAndRecord(recorder: Recorder, count: () => void): CanUseTool {
+  return async (toolName, input, { signal, ...request }) => {
+    const answer = {
+      behavior: "deny" as const,
+      message: "Only work inside the current directory.",
+    };
+    count();
+    recorder.host({
+      type: "permission_request",
+      toolName,
+      input,
+      ...request,
+      answer,
+    });
+    return answer;
+  };
+}
+
+/** Whether the session itself, not a subagent, asks to run a command. */
+function startsCommand(event: SDKMessage): boolean {
+  return (
+    event.type === "assistant" &&
+    event.parent_tool_use_id === null &&
+    event.message.content.some(
+      (block) => block.type === "tool_use" && block.name === "Bash",
+    )
+  );
+}
 
 // Account details are only inspected here, never printed or recorded.
 function loginProblem(account: AccountInfo): string | undefined {

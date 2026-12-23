@@ -5,9 +5,28 @@ Throwaway code for [#8](https://github.com/leosanner/fletcher/issues/8): runs th
 ```
 pnpm spike claude fix-bug
 pnpm spike codex fix-bug
+pnpm spike claude continue
 pnpm spike:electron claude minimal
 pnpm spike:electron codex minimal
 ```
+
+## Scenarios
+
+`src/scenarios.ts` says what each one asks and what is done to the session, for both providers.
+
+| Scenario | What happens |
+| --- | --- |
+| `fix-bug` | Finds the bug in the sample, fixes it and runs the tests |
+| `minimal` | Runs one command |
+| `continue` | Gives a code word, then asks for it in a second run that continues the session |
+| `permission` | Asks for a file outside the copy, and the request is denied |
+| `interrupt` | Stops a command that is running, checks that it wrote nothing, then continues the session |
+| `error` | Asks for a model that does not exist |
+| `subagent` | Has a subagent read the sample |
+
+The Codex runner cannot run `continue`, `interrupt` or `error` yet, and says so. The other scenarios have not been run with Codex (#13).
+
+A recording holds one scenario, both runs of it where there are two. Each line has `receivedAt` and either `event`, in the provider's own format, or `host`: what the spike did or saw, such as a permission request, which Claude raises through a callback and not in its events, or an interrupt. The command exits with 0 when the scenario went as it expects, so `error` exits with 0 when its session fails.
 
 `minimal` is one short command, for comparing Node with Electron. `spike:electron` builds `src/electron-main.ts` with electron-vite and runs the same session from that main process, with no window. It is a separate Electron app, so `packages/desktop` is unchanged; it uses the Electron binary that installing `packages/desktop` downloads.
 

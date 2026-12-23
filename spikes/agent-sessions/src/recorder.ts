@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spikeDir } from "./paths.ts";
+import type { Recorder } from "./session.ts";
 
 // Unredacted: git-ignored, and never to be committed.
 const rawDir = join(spikeDir, "raw");
@@ -42,11 +43,14 @@ export function startRecording(info: RecordingInfo) {
     )}\n`,
   );
 
+  function append(entry: { event: unknown } | { host: unknown }) {
+    const line = { receivedAt: new Date().toISOString(), ...entry };
+    appendFileSync(path, `${JSON.stringify(line)}\n`);
+  }
+
   return {
     path,
-    record(event: unknown) {
-      const line = { receivedAt: new Date().toISOString(), event };
-      appendFileSync(path, `${JSON.stringify(line)}\n`);
-    },
-  };
+    event: (event) => append({ event }),
+    host: (host) => append({ host }),
+  } satisfies Recorder & { path: string };
 }

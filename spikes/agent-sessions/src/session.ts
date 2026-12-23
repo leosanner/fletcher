@@ -1,21 +1,48 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { Scenario } from "./scenarios.ts";
 
 // What every provider's runner shares.
 
-/** Runs one session in `cwd`, handing over every event as it arrives. */
-export type RunSession = (
-  prompt: string,
+/** One prompt, sent to a new session or to an earlier one. */
+export type Turn = {
+  prompt: string;
+  /** The id of the session to continue. */
+  resume?: string;
+  model?: string;
+  interruptAfterMs?: number;
+};
+
+export type Recorder = {
+  /** An event in the provider's own format. */
+  event: (event: unknown) => void;
+  /** Something the spike did or saw, which the provider's events do not hold. */
+  host: (entry: { type: string } & Record<string, unknown>) => void;
+};
+
+export type TurnResult = {
+  succeeded: boolean;
+  /** What continues this session, where the runner supports it. */
+  sessionId?: string;
+  interrupted?: boolean;
+  permissionRequests?: number;
+};
+
+/** Runs one turn in `cwd`, handing over every event as it arrives. */
+export type RunTurn = (
+  turn: Turn,
   cwd: string,
-  record: (event: unknown) => void,
-) => Promise<{ succeeded: boolean }>;
+  recorder: Recorder,
+) => Promise<TurnResult>;
 
 export type Provider = {
   model: string;
   sdkVersion: string;
   /** The agent's own version, where its events do not report it. */
   cliVersion?: string;
-  run: RunSession;
+  run: RunTurn;
+  /** Parts of a scenario the runner cannot do yet. */
+  missing?: (keyof Scenario)[];
 };
 
 /** The session could not use the subscription login or the model asked for. */

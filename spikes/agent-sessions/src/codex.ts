@@ -16,7 +16,7 @@ import {
   type ThreadOptions,
 } from "@openai/codex-sdk";
 import { subscriptionEnv } from "./env.ts";
-import { packageVersion, type RunSession, SessionRefused } from "./session.ts";
+import { packageVersion, type RunTurn, SessionRefused } from "./session.ts";
 import { spawnNode } from "./spawn-node.ts";
 
 export const codexModel = "gpt-6.2-sol";
@@ -116,7 +116,8 @@ function sessionOptions(cwd: string): ThreadOptions {
   };
 }
 
-export const runCodex: RunSession = async (prompt, cwd, record) => {
+// New sessions only: continuing and interrupting come with #13.
+export const runCodex: RunTurn = async ({ prompt }, cwd, recorder) => {
   const home = sessionHome();
   try {
     // The prompt is sent only once the login has been checked.
@@ -130,7 +131,7 @@ export const runCodex: RunSession = async (prompt, cwd, record) => {
     try {
       const { events } = await session.runStreamed(prompt);
       for await (const event of events) {
-        record(event);
+        recorder.event(event);
         if (event.type === "item.completed" && event.item.type !== "error") {
           worked = true;
         }
