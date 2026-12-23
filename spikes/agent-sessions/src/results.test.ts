@@ -662,3 +662,113 @@ describe("review list", () => {
     expect(review).not.toContain(secret);
   });
 });
+
+const capabilityNames = [
+  "login",
+  "continue",
+  "permission request",
+  "interrupt",
+  "subagents",
+  "token usage",
+  "streaming",
+];
+
+const cite = (line: number, recording = "recordings/claude/fix-bug.jsonl") => ({
+  recording,
+  line,
+});
+
+const judged = () => ({
+  capabilities: ["claude", "codex"].flatMap((provider) =>
+    capabilityNames.map((capability) => ({
+      provider,
+      capability,
+      status: "supported",
+      note: "made up",
+      evidence: [cite(1)],
+    })),
+  ),
+  differences: [
+    {
+      topic: "made up",
+      claude: "one way",
+      codex: "another",
+      impact: "none",
+      evidence: [cite(2)],
+    },
+  ],
+});
+
+/** Runs on two made-up lines, with `previous` as the earlier report. */
+const rerun = (previous: unknown) =>
+  buildResults(
+    [recording("claude/fix-bug.jsonl", init(0), claudeResult(1, {}))],
+    machine,
+    previous,
+  ).report;
+
+describe("judgments", () => {
+  it("keeps what was judged when the results are built again", () => {
+    const first = rerun(judged());
+    expect(first).toMatchObject(judged());
+    expect(rerun(JSON.parse(JSON.stringify(first)))).toEqual(first);
+  });
+});
+
+describe("citations", () => {
+  it.each([
+    ["a recording that is not there", cite(1, "recordings/codex/a.jsonl")],
+    ["a line past the end", cite(3)],
+  ])("rejects a judgment that cites %s", (_, evidence) => {
+    for (const section of ["capabilities", "differences"] as const) {
+      const report = judged();
+      report[section][0] = { ...report[section][0], evidence: [evidence] };
+      expect(() => rerun(report)).toThrow(
+        `${evidence.recording}:${evidence.line}`,
+      );
+    }
+  });
+});
+
+describe("completeness", () => {
+  const changed = (change: (report: ReturnType<typeof judged>) => void) => {
+    const report = judged();
+    change(report);
+    return () => rerun(report);
+  };
+
+  it("needs every capability of both providers, once", () => {
+    expect(changed((r) => r.capabilities.pop())).toThrow("codex streaming");
+    expect(
+      changed((r) => r.capabilities.push(...r.capabilities.slice(0, 1))),
+    ).toThrow("claude login");
+  });
+
+  it("needs evidence for a judgment, or a reason for what was not tried", () => {
+    const first = (status: string, note: string) =>
+      changed((r) => {
+        r.capabilities[0] = {
+          ...r.capabilities[0],
+          status,
+          note,
+          evidence: [],
+        } as (typeof r.capabilities)[number];
+      });
+    expect(first("supported", "made up")).toThrow("evidence");
+    expect(first("untested", "")).toThrow("note");
+    expect(first("untested", "not tried")).not.toThrow();
+    expect(
+      changed((r) => {
+        r.differences[0] = {
+          ...r.differences[0],
+          evidence: [],
+        } as (typeof r.differences)[number];
+      }),
+    ).toThrow("evidence");
+  });
+
+  it("needs both judged parts, or neither", () => {
+    const { capabilities } = judged();
+    expect(() => rerun({ capabilities })).toThrow("differences");
+  });
+});

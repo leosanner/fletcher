@@ -27,7 +27,70 @@ const environmentOfProvider = z.strictObject({
   modelsUsed: orMissing(z.array(z.string())),
 });
 
+// The judged parts are written by hand, into the report, and cite the lines of
+// the recordings that back them.
+const evidence = z.strictObject({
+  recording: z.string(),
+  /** Counted from 1. */
+  line: z.number().int().positive(),
+});
+const capabilityName = z.enum([
+  "login",
+  "continue",
+  "permission request",
+  "interrupt",
+  "subagents",
+  "token usage",
+  "streaming",
+]);
+const capability = z
+  .strictObject({
+    provider: providerName,
+    capability: capabilityName,
+    status: z.enum(["supported", "partial", "unsupported", "untested"]),
+    note: z.string().min(1, "a judgment needs a note"),
+    evidence: z.array(evidence),
+  })
+  .refine((c) => c.status === "untested" || c.evidence.length > 0, {
+    path: ["evidence"],
+    message: "only what is untested can go without evidence",
+  });
+const difference = z.strictObject({
+  topic: z.string(),
+  claude: z.string(),
+  codex: z.string(),
+  impact: z.string(),
+  evidence: z.array(evidence).min(1, "a difference needs evidence"),
+});
+/** Every capability of both providers, each judged once. */
+const capabilities = z.array(capability).superRefine((judged, context) => {
+  for (const provider of providerName.options) {
+    for (const name of capabilityName.options) {
+      const times = judged.filter(
+        (c) => c.provider === provider && c.capability === name,
+      ).length;
+      if (times !== 1) {
+        context.addIssue({
+          code: "custom",
+          message: `${provider} ${name} is judged ${times} times, not once`,
+        });
+      }
+    }
+  }
+});
+const judgedShape = {
+  capabilities: capabilities.optional(),
+  differences: z.array(difference).min(1).optional(),
+};
+/** What was judged in an earlier report; the rest of it is computed again. */
+const judgedSchema = z
+  .object(judgedShape)
+  .refine((j) => !j.capabilities === !j.differences, {
+    message: "capabilities and differences are judged together",
+  });
+
 export const reportSchema = z.strictObject({
+  ...judgedShape,
   environment: z.strictObject({
     recordedOn: z.array(z.iso.date()),
     operatingSystem: z.strictObject({
@@ -302,10 +365,32 @@ function scenario(
   };
 }
 
+/** Throws unless every judgment cites a line that is among the recordings. */
+function checkCitations(
+  { capabilities = [], differences = [] }: z.infer<typeof judgedSchema>,
+  recorded: RawOutput[],
+) {
+  const lengths = new Map(
+    recorded
+      .filter(({ path }) => path.endsWith(".jsonl"))
+      .map(({ path, lines }) => [publishedPath(path), lines.length]),
+  );
+  const missing = [...capabilities, ...differences]
+    .flatMap((judgment) => judgment.evidence)
+    .filter(({ recording, line }) => line > (lengths.get(recording) ?? 0))
+    .map(({ recording, line }) => `${recording}:${line}`);
+  if (missing.length) {
+    throw new Error(
+      `The report cites what is not there: ${missing.join(", ")}`,
+    );
+  }
+}
+
 export function buildReport(
   recorded: RawOutput[],
   operatingSystem: Report["environment"]["operatingSystem"],
   redactions: Report["redactions"],
+  previous: unknown = {},
 ): Report {
   const metas = new Map(
     recorded
@@ -346,8 +431,12 @@ export function buildReport(
     };
   }
 
+  const judged = judgedSchema.parse(previous);
+  checkCitations(judged, recorded);
+
   // Parsed, so that a report that does not match its schema is never written.
   return reportSchema.parse({
+    ...judged,
     environment: {
       recordedOn: unique(
         allMetas.map((meta) => String(meta.startedAt ?? "").slice(0, 10) || 0),

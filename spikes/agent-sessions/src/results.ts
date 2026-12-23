@@ -100,8 +100,15 @@ function parse({ path, content }: RawFile): unknown[] {
   });
 }
 
-/** Raw output in; redacted recordings, report and review list out. */
-export function buildResults(files: RawFile[], machine: Machine) {
+/**
+ * Raw output in; redacted recordings, report and review list out. What was
+ * judged in `previous`, an earlier report, is kept.
+ */
+export function buildResults(
+  files: RawFile[],
+  machine: Machine,
+  previous?: unknown,
+) {
   const redactor = createRedactor(machine);
   const parsed = [...files]
     .sort((a, b) => a.path.localeCompare(b.path))
@@ -174,7 +181,7 @@ export function buildResults(files: RawFile[], machine: Machine) {
   );
   return {
     recordings,
-    report: buildReport(redacted, machine.os, replacements),
+    report: buildReport(redacted, machine.os, replacements, previous),
     review: buildReview(redacted, replacements, machine),
   };
 }

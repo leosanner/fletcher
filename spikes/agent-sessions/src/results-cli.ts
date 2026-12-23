@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -79,7 +80,14 @@ const files = readdirSync(rawDir, { recursive: true, encoding: "utf8" })
     content: readFileSync(join(rawDir, path), "utf8"),
   }));
 
-const { recordings, report, review } = buildResults(files, machine);
+const reportPath = join(outDir, "report.json");
+// What was judged by hand is read back. A report that cannot be read, or whose
+// citations no longer hold, stops the run before anything is replaced.
+const previous = existsSync(reportPath)
+  ? JSON.parse(readFileSync(reportPath, "utf8"))
+  : undefined;
+
+const { recordings, report, review } = buildResults(files, machine, previous);
 
 // An earlier run's recordings must not outlive their raw output.
 rmSync(join(outDir, "recordings"), { recursive: true, force: true });
@@ -87,10 +95,7 @@ for (const { path, content } of recordings) {
   mkdirSync(dirname(join(outDir, path)), { recursive: true });
   writeFileSync(join(outDir, path), content);
 }
-writeFileSync(
-  join(outDir, "report.json"),
-  `${JSON.stringify(report, null, 2)}\n`,
-);
+writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 writeFileSync(reviewPath, review);
 
 console.log(review);
