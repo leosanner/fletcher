@@ -445,9 +445,75 @@ describe("account and machine details", () => {
       }),
     );
     expect(lines[0].event.output).toBe(
-      listing("<TIME_1>", "<TIME_2>", "<TIME_3>").replaceAll("ada", "<USER_1>"),
+      [
+        "total 8",
+        "drwx------@   6 <USER_1>  staff    192 <TIME_1> .",
+        "-rw-r--r--    1 <USER_1>  staff    113 <TIME_2> package.json",
+        "-rw-r--r--+   1 <USER_1>  staff      9 <TIME_3> old May  4 10:11 notes",
+        "Released Dec 22 21:30, built 12:00",
+      ].join("\n"),
     );
     expect(review).toContain("<TIME_1> (local file time) x1");
+  });
+
+  it.each([
+    ["-rw-r--r-- 1 u staff 1.5K Dec 22 21:30 a", "Dec 22 21:30"],
+    ["812 -rw-r--r-- 1 u staff 113 Dec 22 21:30 a", "Dec 22 21:30"],
+    ["  7\t-rw-r--r-- 1 u staff 113 Dec 22 21:30 a", "Dec 22 21:30"],
+    ["-rw-r--r-- 1 u staff 113 22 Dec 21:30 a", "22 Dec 21:30"],
+    ["-rw-r--r-- 1 u staff 113 2030-12-22 21:30 a", "2030-12-22 21:30"],
+  ])("replaces the file time in %j", (entry, time) => {
+    const { lines } = redact(event(0, { type: "x", output: entry }));
+    expect(lines[0].event.output).toBe(entry.replace(time, "<TIME_1>"));
+  });
+
+  it.each([
+    ["/run/agent/daemon-48213.sock", "/run/agent/daemon-<PID_1>.sock"],
+    ["/var/folders/ab/cd_ef123/T/claude-707/x", "<TMPDIR_1>/claude-<UID_1>/x"],
+    [
+      "/x/-private-var-folders-ab-cd-ef123-T-claude-707-y",
+      "/x/-<TMPDIR_1>-claude-<UID_1>-y",
+    ],
+    [
+      "You hit your limit, resets 3:30pm (Europe/Lisbon).",
+      "You hit your limit, resets <RESET_1>.",
+    ],
+    ["usage limit reached|1900000000", "usage limit reached|<RESET_1>"],
+    ["git resets 2 files", "git resets 2 files"],
+  ])("replaces what %j gives away", (text, expected) => {
+    const { lines } = redact(event(0, { type: "x", output: text }));
+    expect(lines[0].event.output).toBe(expected);
+  });
+
+  it("replaces limit and expiry fields under their other names", () => {
+    const { lines } = redact(
+      event(0, {
+        type: "x",
+        rate_limits: {
+          primary: { used_percent: 12, resets_at: 1900000000 },
+          secondary: { resets_in_seconds: 60, utilization: 0.5 },
+        },
+        resetsAt: 1900000000,
+        credentialExpiresAt: "2031-05-06",
+        // Not the account's: a schema, and a machine's load.
+        schema: { resetsAt: { type: "number" } },
+        cpu: { utilization: 0.5 },
+      }),
+    );
+    expect(lines[0].event).toEqual({
+      type: "x",
+      rate_limits: {
+        primary: { used_percent: "<USAGE_1>", resets_at: "<RESET_1>" },
+        secondary: {
+          resets_in_seconds: "<RESET_2>",
+          utilization: "<USAGE_2>",
+        },
+      },
+      resetsAt: "<RESET_1>",
+      credentialExpiresAt: "<EXPIRY_1>",
+      schema: { resetsAt: { type: "number" } },
+      cpu: { utilization: 0.5 },
+    });
   });
 });
 

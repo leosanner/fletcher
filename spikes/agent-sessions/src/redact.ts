@@ -50,10 +50,10 @@ const wholeWord = {
 };
 const wholeSegment = { after: "(?![A-Za-z0-9_])" };
 
-type Value = {
-  label: Label;
-  /** What the placeholder stands for: forms of one value share it. */
-  identity: string;
+/** What one placeholder stands for: forms of one value share it. */
+type Identity = { label: Label; identity: string };
+
+type Value = Identity & {
   pattern: string;
   length: number;
 };
@@ -167,19 +167,27 @@ const temporaryPatterns = [
   /(?<=-)(?:private-)?var-folders-[A-Za-z0-9]{2}-[A-Za-z0-9-]+?-T(?![A-Za-z0-9])/g,
 ];
 
-// Fields that describe the account, whatever they hold.
+// Fields that describe the account, whatever they hold. Claude's names, and the
+// snake case that Codex's saved sessions use.
 const limitFields: Record<string, Label> = {
-  utilization: "USAGE",
   surpassedThreshold: "USAGE",
+  used_percent: "USAGE",
   resetsAt: "RESET",
+  resets_at: "RESET",
+  resets_in_seconds: "RESET",
   overageResetsAt: "RESET",
   overageStatus: "OVERAGE",
   overageDisabledReason: "OVERAGE",
   isUsingOverage: "OVERAGE",
+  credential_expires_at: "EXPIRY",
+  credentialExpiresAt: "EXPIRY",
 };
 
+// Where `utilization` is the account's, and not some machine's load.
+const limitOwners = ["rate_limit_info", "rate_limits", "rateLimits"];
+
 // What carries a thinking block's signature, whole or as a piece of it.
-const signed = ["thinking", "signature_delta"];
+const signatureOwners = ["thinking", "signature_delta"];
 
 /** What a field gives away by its name, whatever it holds. */
 function fieldLabel(
@@ -187,34 +195,65 @@ function fieldLabel(
   name: string,
   inLimits: boolean,
 ): Label | undefined {
-  if (name === "credential_expires_at") return "EXPIRY";
-  if (name === "signature" && signed.includes(owner.type as string)) {
+  if (name === "signature" && signatureOwners.includes(owner.type as string)) {
     return "SIGNATURE";
   }
-  if (inLimits && Object.hasOwn(limitFields, name)) return limitFields[name];
+  if (name === "utilization" && inLimits) return "USAGE";
+  if (Object.hasOwn(limitFields, name)) return limitFields[name];
 }
 
-// Numbers that only their place in a path tells apart from other numbers.
-const numbersInPaths: { label: Label; context: Required<Context> }[] = [
+/** A value that only what is around it tells apart from other text. */
+type Placed = { label: Label; value: string; context: Required<Context> };
+
+// An entry of `ls -l`, up to its file's time. That time is local, so beside the
+// events' UTC times it gives away the time zone. Other dates are event data.
+const listingEntry =
+  "(?<=(?:^|\\n)[ \\t]*(?:\\d+[ \\t]+)*[-bcdlps][-rwxsStT]{9}[@+.]?[ \\t]+\\d+(?:[ \\t]+[^ \\t\\n]+){2}[ \\t]+\\d+(?:[.,]\\d+)?[BKMGTP]?i?[ \\t]+)";
+const monthDay =
+  "(?:[A-Z][a-z]{2}[ \\t]+\\d{1,2}|\\d{1,2}[ \\t]+[A-Z][a-z]{2})";
+const isoTime =
+  "\\d{4}-\\d\\d-\\d\\d[ \\t]+\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d+)?)?(?:[ \\t]+[+-]\\d{4})?";
+
+const placed: Placed[] = [
+  {
+    label: "TIME",
+    value: `(?:${monthDay}[ \\t]+(?:\\d\\d:\\d\\d|\\d{4})|${isoTime})`,
+    context: { before: listingEntry, after: "" },
+  },
   {
     label: "PID",
-    context: { before: "(?<=/)", after: "(?=\\.sock(?![A-Za-z0-9]))" },
+    value: "\\d+",
+    context: {
+      before: "(?<=/(?:[A-Za-z._-]*[._-])?)",
+      after: "(?=\\.sock(?![A-Za-z0-9]))",
+    },
   },
   {
     // Claude Code names its temporary directory after the user's id.
     label: "UID",
+    value: "\\d+",
     context: {
-      before: "(?<=[/-]tmp[/-]claude-)",
+      before:
+        "(?<=(?:[/-]tmp|var[/-]folders[/-][^/\\s]{2}[/-][^/\\s]+?[/-]T)[/-]claude-)",
       after: "(?![A-Za-z0-9])",
     },
   },
+  {
+    // In the text of a message about a limit, with its time zone.
+    label: "RESET",
+    value:
+      "(?:[A-Z][a-z]{2} \\d{1,2},? (?:at )?)?\\d{1,2}(?::\\d\\d(?: ?[ap]m)?| ?[ap]m)(?: \\([A-Za-z_]+(?:/[A-Za-z_+-]+)+\\))?",
+    context: {
+      before: "(?<=\\bresets (?:at )?)",
+      after: "(?![A-Za-z0-9])",
+    },
+  },
+  {
+    label: "RESET",
+    value: "\\d+",
+    context: { before: "(?<=limit reached\\|)", after: "" },
+  },
 ];
-
-// A file's time in `ls -l` output is local, so beside the events' UTC times it
-// gives away the time zone. Only there: other dates are event data.
-const listingEntry =
-  "(?<=(?:^|\\n)[-bcdlps][-rwxsStT]{9}[@+.]?[ \\t]+\\d+(?:[ \\t]+[^ \\t\\n]+){2}[ \\t]+\\d+[ \\t]+)";
-const fileTime = "[A-Z][a-z]{2}[ \\t]+\\d{1,2}[ \\t]+(?:\\d\\d:\\d\\d|\\d{4})";
 
 export function createRedactor(machine: Machine) {
   const values = new Map<string, Value>();
@@ -291,13 +330,10 @@ export function createRedactor(machine: Machine) {
         add("ID", text);
       }
     }
-    for (const { label, context } of numbersInPaths) {
-      const number = new RegExp(`${context.before}\\d+${context.after}`, "g");
-      for (const [value] of text.matchAll(number)) add(label, value, context);
-    }
-    const listed = new RegExp(`${listingEntry}${fileTime}`, "g");
-    for (const [time] of text.matchAll(listed)) {
-      add("TIME", time, { before: listingEntry });
+    for (const { label, value, context } of placed) {
+      const { before, after } = context;
+      const pattern = new RegExp(`${before}${value}${after}`, "g");
+      for (const [found] of text.matchAll(pattern)) add(label, found, context);
     }
     for (const pattern of temporaryPatterns) {
       for (const [path] of text.matchAll(pattern)) {
@@ -345,10 +381,7 @@ export function createRedactor(machine: Machine) {
   const placeholders = new Map<string, string>();
   const counters = new Map<Label, number>();
 
-  function placeholderFor({
-    label,
-    identity,
-  }: Pick<Value, "label" | "identity">) {
+  function placeholderFor({ label, identity }: Identity) {
     const key = `${label} ${identity}`;
     let placeholder = placeholders.get(key);
     if (!placeholder) {
@@ -374,10 +407,7 @@ export function createRedactor(machine: Machine) {
   }
 
   /** The value's placeholder, with this use of it counted. */
-  function count(
-    value: Pick<Value, "label" | "identity">,
-    replaced: Map<string, Replaced>,
-  ) {
+  function use(value: Identity, replaced: Map<string, Replaced>) {
     const placeholder = placeholderFor(value);
     const entry = replaced.get(placeholder) ?? {
       placeholder,
@@ -421,7 +451,7 @@ export function createRedactor(machine: Machine) {
         const value = sorted[
           match.findIndex((group, i) => i && group) - 1
         ] as Value;
-        const placeholder = count(value, replaced);
+        const placeholder = use(value, replaced);
         return { start, end: start + match[0].length, placeholder };
       });
   }
@@ -466,10 +496,10 @@ export function createRedactor(machine: Machine) {
     const owner = value as Record<string, unknown>;
     for (const [name, item] of Object.entries(owner)) {
       const label = fieldLabel(owner, name, inLimits);
-      if (label && item !== null && item !== "") {
-        owner[name] = count({ label, identity: String(item) }, replaced);
+      if (label && typeof item !== "object" && item !== "") {
+        owner[name] = use({ label, identity: String(item) }, replaced);
       } else {
-        withholdFields(item, replaced, inLimits || name === "rate_limit_info");
+        withholdFields(item, replaced, inLimits || limitOwners.includes(name));
       }
     }
   }

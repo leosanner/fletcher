@@ -86,6 +86,17 @@ function streamedPieces(lines: unknown[]) {
 const joined = (pieces: Piece[]) =>
   pieces.map(({ delta, field }) => delta[field] as string);
 
+/** Puts each streamed signature in its first piece, to be replaced as one. */
+function rejoinSignatures(lines: unknown[]) {
+  for (const pieces of streamedPieces(lines)) {
+    if (pieces[0]?.field !== "signature") continue;
+    const whole = joined(pieces).join("");
+    pieces.forEach(({ delta }, index) => {
+      delta.signature = index ? "" : whole;
+    });
+  }
+}
+
 function parse({ path, content }: RawFile): unknown[] {
   const texts = path.endsWith(".jsonl")
     ? content.split("\n").filter((line) => line.trim())
@@ -144,14 +155,7 @@ export function buildResults(
   const redacted = parsed.map(({ path, lines }) => {
     const replaced = new Map<string, Replaced>();
     redactions.push({ file: path, replaced });
-    // A signature is replaced as one, not piece by piece.
-    for (const pieces of streamedPieces(lines)) {
-      if (pieces[0]?.field !== "signature") continue;
-      const whole = joined(pieces).join("");
-      pieces.forEach(({ delta }, index) => {
-        delta.signature = index ? "" : whole;
-      });
-    }
+    rejoinSignatures(lines);
     for (const line of lines) redactor.withholdFields(line, replaced);
     const done = new Map<Fields, string>();
     for (const pieces of streamedPieces(lines)) {
