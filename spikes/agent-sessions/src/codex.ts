@@ -13,10 +13,18 @@ import { dirname, join } from "node:path";
 import {
   Codex,
   type CodexOptions,
+  type Thread,
   type ThreadOptions,
 } from "@openai/codex-sdk";
 import { subscriptionEnv } from "./env.ts";
-import { packageVersion, type RunTurn, SessionRefused } from "./session.ts";
+import type { FailureReason } from "./scenarios.ts";
+import {
+  packageVersion,
+  type Recorder,
+  type RunTurn,
+  SessionRefused,
+  type Turn,
+} from "./session.ts";
 import { spawnNode } from "./spawn-node.ts";
 
 export const codexModel = "gpt-6.2-sol";
@@ -57,9 +65,6 @@ function sessionHome() {
   mkdirSync(home);
   mkdirSync(codexHome);
   const loginDir = process.env.CODEX_HOME || join(homedir(), ".codex");
-  for (const file of loginFiles) {
-    symlinkSync(join(loginDir, file), join(codexHome, file));
-  }
 
   return {
     codexHome,
@@ -70,6 +75,11 @@ function sessionHome() {
       CODEX_HOME: codexHome,
       GIT_CONFIG_GLOBAL: "/dev/null",
     } as Record<string, string>,
+    linkLogin() {
+      for (const file of loginFiles) {
+        symlinkSync(join(loginDir, file), join(codexHome, file));
+      }
+    },
     // The rest stays, holding the saved session.
     unlinkLogin() {
       for (const file of loginFiles) {
@@ -100,65 +110,128 @@ function options(env: Record<string, string>): CodexOptions {
     configOverrides: [
       'default_permissions="spike"',
       'permissions.spike.extends=":workspace"',
+      // No automatic reviewer may approve what the developer cannot.
+      'approvals_reviewer="user"',
       `permissions.spike.filesystem={${JSON.stringify(homedir())}="deny", ":slash_tmp"="read", ":tmpdir"="read"}`,
       "permissions.spike.network.enabled=false",
     ],
   };
 }
 
-function sessionOptions(cwd: string): ThreadOptions {
+function sessionOptions(cwd: string, turn: Turn): ThreadOptions {
   return {
-    model: codexModel,
+    model: turn.model ?? codexModel,
     workingDirectory: cwd,
-    // Whatever would ask the developer fails instead.
-    approvalPolicy: "never",
+    // The SDK cannot answer a request. Where a scenario wants one, Codex is
+    // still told to ask, to see what it does then.
+    approvalPolicy: turn.expectsPermissionRequest ? "on-request" : "never",
     webSearchMode: "disabled",
   };
 }
 
-// New sessions only: continuing and interrupting come with #13.
-export const runCodex: RunTurn = async ({ prompt }, cwd, recorder) => {
-  const home = sessionHome();
+// The home that holds each saved session, which continuing it needs again.
+const homes = new Map<string, ReturnType<typeof sessionHome>>();
+
+export const runCodex: RunTurn = async (turn, cwd, recorder) => {
+  const home = turn.resume ? homes.get(turn.resume) : sessionHome();
+  if (!home) throw new Error("That session was not started by this run.");
   try {
+    home.linkLogin();
     // The prompt is sent only once the login has been checked.
     checkLogin(home.env);
-    const session = new Codex(options(home.env)).startThread(
-      sessionOptions(cwd),
-    );
+    const codex = new Codex(options(home.env));
+    const settings = sessionOptions(cwd, turn);
+    const thread = turn.resume
+      ? codex.resumeThread(turn.resume, settings)
+      : codex.startThread(settings);
 
-    let worked = false;
-    let succeeded = false;
-    try {
-      const { events } = await session.runStreamed(prompt);
-      for await (const event of events) {
-        recorder.event(event);
-        if (event.type === "item.completed" && event.item.type !== "error") {
-          worked = true;
-        }
-        if (event.type === "turn.completed") succeeded = true;
-        if (event.type === "turn.failed") {
-          // Model and usage limit failures come before any work, but a login
-          // can also expire during it.
-          const { message } = event.error;
-          if (!worked || loginFailure.test(message)) {
-            throw new SessionRefused(message);
-          }
-          break;
-        }
-      }
-    } catch (error) {
-      if (worked || error instanceof SessionRefused) throw error;
-      throw new SessionRefused(
-        `Codex did not start (${(error as Error).message})`,
-      );
-    }
-
-    checkModel(home.codexHome);
-    return { succeeded };
+    const result = await streamTurn(thread, turn, recorder);
+    if (thread.id) homes.set(thread.id, home);
+    checkSettings(home.codexHome, turn.model ?? codexModel, recorder);
+    return { ...result, sessionId: thread.id ?? undefined };
   } finally {
     home.unlinkLogin();
   }
 };
+
+// Well beyond any scenario, so that a session that never ends is stopped.
+const timeoutMs = 180_000;
+
+async function streamTurn(thread: Thread, turn: Turn, recorder: Recorder) {
+  // The SDK has no interrupt: aborting a turn kills the Codex process.
+  const interrupt = new AbortController();
+  const timeout = AbortSignal.timeout(timeoutMs);
+  let timer: NodeJS.Timeout | undefined;
+  let worked = false;
+  let ended = false;
+  let succeeded = false;
+  let failure: FailureReason | undefined;
+  let reply: string | undefined;
+
+  try {
+    const { events } = await thread.runStreamed(turn.prompt, {
+      signal: AbortSignal.any([interrupt.signal, timeout]),
+    });
+    for await (const event of events) {
+      recorder.event(event);
+      if (
+        turn.interruptAfterMs !== undefined &&
+        event.type === "item.started" &&
+        event.item.type === "command_execution"
+      ) {
+        timer ??= setTimeout(() => {
+          recorder.note({ type: "interrupt_sent" });
+          interrupt.abort();
+        }, turn.interruptAfterMs);
+      }
+      if (event.type === "item.completed" && event.item.type !== "error") {
+        worked = true;
+        if (event.item.type === "agent_message") reply = event.item.text;
+      }
+      if (event.type === "turn.completed") {
+        ended = true;
+        succeeded = true;
+      }
+      if (event.type === "turn.failed") {
+        ended = true;
+        const { message } = event.error;
+        if (unknownModel.test(message)) failure = "unknown-model";
+        // Model and usage limit failures come before any work, but a login
+        // can also expire during it.
+        const asked = failure !== undefined && failure === turn.expectsFailure;
+        if (loginFailure.test(message) || (!worked && !asked)) {
+          throw new SessionRefused(message);
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof SessionRefused) throw error;
+    const { message } = error as Error;
+    if (interrupt.signal.aborted || ended) {
+      recorder.note({ type: "stream_error", message });
+    } else if (timeout.aborted) {
+      recorder.note({ type: "timeout", afterMs: timeoutMs });
+    } else if (worked) {
+      throw error;
+    } else {
+      throw new SessionRefused(`Codex did not start (${message})`);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (turn.expectsFailure === "unknown-model" && succeeded) {
+    throw new SessionRefused(`a session asking for ${turn.model} succeeded`);
+  }
+  return {
+    succeeded,
+    failure,
+    reply,
+    interrupted: interrupt.signal.aborted && !succeeded,
+  };
+}
+
+const unknownModel = /model.*(not supported|not found|does not exist)/i;
 
 const loginFailure =
   /\b401\b|unauthorized|authenticat|refresh token|sign(ed)? ?in|log(ged)? ?(in|out)/i;
@@ -171,21 +244,30 @@ function checkLogin(env: NodeJS.ProcessEnv) {
   }
 }
 
-// Codex's events do not name the model, but its saved session does.
-function checkModel(codexHome: string) {
+// Codex's events do not name the model or the approval policy, but its saved
+// session does, for every turn and subagent.
+function checkSettings(codexHome: string, model: string, recorder: Recorder) {
   const sessions = join(codexHome, "sessions");
-  const used = readdirSync(sessions, { recursive: true, encoding: "utf8" })
+  const turns = readdirSync(sessions, { recursive: true, encoding: "utf8" })
     .filter((path) => path.endsWith(".jsonl"))
     .flatMap((path) =>
       readFileSync(join(sessions, path), "utf8").trim().split("\n"),
     )
     .map((line) => JSON.parse(line))
     .filter((line) => line.type === "turn_context")
-    .map((line) => line.payload.model);
+    .map((line) => line.payload);
+  recorder.note({
+    type: "saved_settings",
+    turns: turns.map((payload) => ({
+      model: payload.model,
+      approvalPolicy: payload.approval_policy,
+    })),
+  });
 
-  if (used.length === 0 || used.some((model) => model !== codexModel)) {
+  const used = turns.map((payload) => payload.model);
+  if (used.length === 0 || used.some((name) => name !== model)) {
     throw new SessionRefused(
-      `the session ran on ${used.join(", ") || "an unknown model"}, not ${codexModel}`,
+      `the session ran on ${used.join(", ") || "an unknown model"}, not ${model}`,
     );
   }
 }

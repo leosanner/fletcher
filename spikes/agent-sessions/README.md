@@ -24,15 +24,35 @@ pnpm spike:electron codex minimal
 | `error` | Asks for a model that does not exist |
 | `subagent` | Has a subagent read the sample |
 
-The Codex runner cannot run `continue`, `interrupt` or `error` yet, and says so. The other scenarios have not been run with Codex (#13).
+Both providers get the same prompts and sample. With Codex, `permission` reports that no request was raised and exits with 1.
 
-A recording holds one scenario, both turns of it where there are two. Each line has `receivedAt` and either `event`, in the provider's own format, or `host`: what the spike did or saw, such as a permission request, which Claude raises through a callback and not in its events, or an interrupt. The command exits with 0 when the scenario went as it expects: `continue` has to repeat the code word, `permission` and `interrupt` must not leave their file, and `error` has to fail because of the model. A session is also stopped after three minutes. `host` lines hold local paths too, so they are redacted like events, and are not events to count.
+A recording holds one scenario, both turns of it where there are two. Each line has `receivedAt` and either `event`, in the provider's own format, or `host`: what the spike did or saw, such as a permission request, which Claude raises through a callback and not in its events, or an interrupt. The command exits with 0 when the scenario went as it expects: `continue` has to repeat the code word, `permission` and `interrupt` must not leave their file, and `error` has to fail because of the model. A session is also stopped after three minutes. For Codex, `saved_settings` lists the model and approval policy of every turn so far in the saved session, subagents included, because its events name neither. `host` lines hold local paths too, so they are redacted like events, and are not events to count.
 
 `minimal` is one short command, for comparing Node with Electron. `spike:electron` builds `src/electron-main.ts` with electron-vite and runs the same session from that main process, with no window. It is a separate Electron app, so `packages/desktop` is unchanged; it uses the Electron binary that installing `packages/desktop` downloads.
 
 `pnpm-workspace.yaml` exempts the Claude Agent SDK packages from pnpm's minimum release age, because the version the spec names was newer than that. Remove the exemption with the spike.
 
 Each session works in a new copy of `sample-repo/` in the system's temporary directory, and replaces that scenario's recording in `raw/`. Electron's recordings are named `<scenario>.electron`, so they do not replace Node's. **`raw/` is unredacted and never committed.**
+
+## What differs with Codex
+
+- **Continue:** the saved session is in the temporary `CODEX_HOME` of the first turn, so continuing needs that home again, not only the session id. Resumed turns, like subagents, kept the sandbox of the first. `turn.completed` reports the session's totals so far, not the turn's.
+- **Interrupt:** the SDK has no interrupt. Aborting the turn's signal kills the Codex process, and the stream throws. No event ends the turn or the running command. The command did not finish, and the session could be continued.
+- **Error:** an unknown model brings a warning item, then `error` and `turn.failed`, and then the stream throws. Claude names the failure in a field; Codex only in the message.
+- **Subagent:** the stream has the `spawn_agent` and `wait` calls and a `sub_agent_activity` item when it completes. The subagent's messages, commands and tokens are not in it: the parent's usage leaves them out. Its saved session has them.
+
+## Permission requests with Codex
+
+The SDK writes the prompt and closes the CLI's input, and has no callback, so a request cannot be answered. What was tried, on the bundled Codex 0.179.0:
+
+| Approval policy | Attempt | Result |
+| --- | --- | --- |
+| `never` | File tool, outside the copy | Refused. The only trace in the events is the agent's message. |
+| `on-request` | File tool, outside the copy | `file_change` with status `failed`. That approval was what failed shows in the saved session and the agent's message, not in another event field. |
+| `on-request` | `touch` outside the copy | The sandbox denied the command. The agent did not ask to run it outside. |
+| `untrusted` | Either | Codex does not start: the policy is no longer supported, though the SDK's types still list it. |
+
+No request event appeared in any of them, and the file was never written. The runner uses `on-request` for `permission` and `never` otherwise. The other rows were one-off edits of the runner or the prompt, not committed.
 
 ## Node and Electron
 
@@ -68,4 +88,4 @@ Each session gets an empty `HOME` and `CODEX_HOME` in the temporary directory, w
 - the saved session, which stays in that temporary `CODEX_HOME` so that it can be continued
 - whatever the account itself sets on the server
 
-The SDK runs its own bundled Codex, not the installed one; each recording's `.meta.json` names its version. No permission request reaches the developer: the SDK has no way to answer one, so anything that would ask fails.
+The SDK runs its own bundled Codex, not the installed one; each recording's `.meta.json` names its version. No permission request reaches the developer (see above).

@@ -12,6 +12,7 @@ export type Turn = {
   model?: string;
   interruptAfterMs?: number;
   expectsFailure?: FailureReason;
+  expectsPermissionRequest?: boolean;
 };
 
 export type Recorder = {
@@ -40,17 +41,12 @@ export type RunTurn = (
   recorder: Recorder,
 ) => Promise<TurnResult>;
 
-/** The parts of a scenario that a runner has to do something for. */
-export type ScenarioPart = "followUp" | "interruptAfterMs" | "model";
-
 export type Provider = {
   model: string;
   sdkVersion: string;
   /** The agent's own version, where its events do not report it. */
   cliVersion?: string;
   run: RunTurn;
-  /** Parts of a scenario the runner cannot do yet. */
-  unsupported?: ScenarioPart[];
 };
 
 /** The session could not use the subscription login or the model asked for. */

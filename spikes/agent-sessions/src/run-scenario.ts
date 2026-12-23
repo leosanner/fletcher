@@ -18,7 +18,6 @@ const providers = {
     sdkVersion: codexSdkVersion,
     cliVersion: codexCliVersion,
     run: runCodex,
-    unsupported: ["followUp", "interruptAfterMs", "model"],
   },
 } satisfies Record<string, Provider>;
 
@@ -38,15 +37,6 @@ export async function runScenario(args: string[]): Promise<number> {
   }
   const provider: Provider = providers[providerName];
   const asked: Scenario = scenarios[scenario];
-  const unsupported = provider.unsupported?.filter(
-    (part) => asked[part] !== undefined,
-  );
-  if (unsupported?.length) {
-    console.error(
-      `The ${providerName} runner cannot run "${scenario}" yet: it does not support ${unsupported.join(", ")}.`,
-    );
-    return 2;
-  }
 
   const copy = freshSampleCopy();
   const recording = startRecording({

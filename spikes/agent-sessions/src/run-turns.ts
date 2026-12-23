@@ -20,6 +20,7 @@ export async function runTurns(
       model: scenario.model,
       interruptAfterMs: scenario.interruptAfterMs,
       expectsFailure: scenario.expectsFailure,
+      expectsPermissionRequest: scenario.expectsPermissionRequest,
     },
     cwd,
     recorder,
