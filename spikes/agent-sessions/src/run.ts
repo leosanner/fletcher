@@ -1,28 +1,26 @@
-import {
-  claudeModel,
-  claudeSdkVersion,
-  runClaude,
-  SessionRefused,
-} from "./claude.ts";
+import { claudeModel, claudeSdkVersion, runClaude } from "./claude.ts";
 import { startRecording } from "./recorder.ts";
 import { freshSampleCopy } from "./sample-copy.ts";
 import { type Scenario, scenarios } from "./scenarios.ts";
+import { SessionRefused } from "./session.ts";
 
 const providers = {
   claude: { model: claudeModel, sdkVersion: claudeSdkVersion, run: runClaude },
 };
 
+const isProvider = (name: string): name is keyof typeof providers =>
+  Object.hasOwn(providers, name);
+const isScenario = (name: string): name is Scenario =>
+  Object.hasOwn(scenarios, name);
+
 const [providerName = "", scenario = ""] = process.argv.slice(2);
-if (
-  !Object.hasOwn(providers, providerName) ||
-  !Object.hasOwn(scenarios, scenario)
-) {
+if (!isProvider(providerName) || !isScenario(scenario)) {
   console.error(
     `Usage: pnpm spike <${Object.keys(providers).join("|")}> <${Object.keys(scenarios).join("|")}>`,
   );
   process.exit(2);
 }
-const provider = providers[providerName as keyof typeof providers];
+const provider = providers[providerName];
 
 const copy = freshSampleCopy();
 const recording = startRecording({
@@ -36,7 +34,7 @@ console.log(`Recording to ${recording.path}`);
 
 try {
   const { succeeded } = await provider.run(
-    scenarios[scenario as Scenario],
+    scenarios[scenario],
     copy,
     recording.record,
   );

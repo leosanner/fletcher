@@ -9,6 +9,7 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { subscriptionEnv } from "./env.ts";
+import { SessionRefused } from "./session.ts";
 
 export const claudeModel = "claude-sonnet-5-6";
 
@@ -23,9 +24,6 @@ export const claudeSdkVersion: string = JSON.parse(
     "utf8",
   ),
 ).version;
-
-/** The session could not use the subscription login or the model asked for. */
-export class SessionRefused extends Error {}
 
 function options(cwd: string): Options {
   return {
@@ -85,9 +83,12 @@ export async function runClaude(
   record: (event: unknown) => void,
 ): Promise<{ succeeded: boolean }> {
   // The prompt is held back until the login has been checked.
-  const login = Promise.withResolvers<boolean>();
+  const loginChecked = Promise.withResolvers<void>();
+  let accepted = false;
+  let refusal: string | undefined;
   async function* input(): AsyncGenerator<SDKUserMessage> {
-    if (await login.promise) {
+    await loginChecked.promise;
+    if (accepted) {
       yield {
         type: "user",
         message: { role: "user", content: prompt },
@@ -97,44 +98,51 @@ export async function runClaude(
   }
 
   const session = query({ prompt: input(), options: options(cwd) });
-  let refusal: string | undefined;
   session.accountInfo().then(
     (account) => {
       refusal = loginProblem(account);
-      login.resolve(!refusal);
+      accepted = !refusal;
+      loginChecked.resolve();
     },
     (error) => {
       refusal = `the login could not be checked (${error.message})`;
-      login.resolve(false);
+      loginChecked.resolve();
     },
   );
 
   let succeeded = false;
-  for await (const event of session) {
-    record(event);
-    if (event.type === "assistant" && event.error) {
-      if (
-        event.error === "authentication_failed" ||
-        event.error === "oauth_org_not_allowed" ||
-        event.error === "billing_error" ||
-        event.error === "model_not_found"
-      ) {
-        refusal = `Claude reported ${event.error}`;
+  try {
+    for await (const event of session) {
+      record(event);
+      if (event.type === "assistant" && event.error) {
+        if (
+          event.error === "authentication_failed" ||
+          event.error === "oauth_org_not_allowed" ||
+          event.error === "billing_error" ||
+          event.error === "model_not_found"
+        ) {
+          refusal = `Claude reported ${event.error}`;
+          break;
+        }
+      }
+      if (event.type === "system" && event.subtype === "init") {
+        if (event.model !== claudeModel) {
+          refusal = `the session started on ${event.model}, not ${claudeModel}`;
+          break;
+        }
+      }
+      if (event.type === "result") {
+        succeeded = event.subtype === "success" && !event.is_error;
+        // One prompt per session: waiting for more would never end.
         break;
       }
     }
-    if (event.type === "system" && event.subtype === "init") {
-      if (event.model !== claudeModel) {
-        refusal = `the session started on ${event.model}, not ${claudeModel}`;
-        break;
-      }
-    }
-    if (event.type === "result") {
-      succeeded = event.subtype === "success" && !event.is_error;
-      // One prompt per session: waiting for more would hang the run.
-      break;
-    }
+  } catch (error) {
+    // A failed login can end the stream instead of reporting on it.
+    if (accepted && !refusal) throw error;
+    refusal ??= `Claude did not start (${(error as Error).message})`;
   }
+  if (!accepted) refusal ??= "the session ended before the login was checked";
 
   if (refusal) throw new SessionRefused(refusal);
   return { succeeded };
