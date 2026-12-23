@@ -8,7 +8,7 @@ import {
 import { startRecording } from "./recorder.ts";
 import { freshSampleCopy } from "./sample-copy.ts";
 import { type Scenario, scenarios } from "./scenarios.ts";
-import { SessionRefused } from "./session.ts";
+import { type Provider, SessionRefused } from "./session.ts";
 
 const providers = {
   claude: { model: claudeModel, sdkVersion: claudeSdkVersion, run: runClaude },
@@ -32,7 +32,7 @@ if (!isProvider(providerName) || !isScenario(scenario)) {
   );
   process.exit(2);
 }
-const provider = providers[providerName];
+const provider: Provider = providers[providerName];
 
 const copy = freshSampleCopy();
 const recording = startRecording({
@@ -40,7 +40,7 @@ const recording = startRecording({
   scenario,
   model: provider.model,
   sdkVersion: provider.sdkVersion,
-  cliVersion: "cliVersion" in provider ? provider.cliVersion : undefined,
+  cliVersion: provider.cliVersion,
 });
 console.log(`Working in ${copy}`);
 console.log(`Recording to ${recording.path}`);

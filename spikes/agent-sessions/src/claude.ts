@@ -1,7 +1,4 @@
-import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   type AccountInfo,
   type Options,
@@ -9,21 +6,13 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { subscriptionEnv } from "./env.ts";
-import { SessionRefused } from "./session.ts";
+import { packageVersion, type RunSession, SessionRefused } from "./session.ts";
 
 export const claudeModel = "claude-sonnet-5-6";
 
-export const claudeSdkVersion: string = JSON.parse(
-  readFileSync(
-    join(
-      dirname(
-        fileURLToPath(import.meta.resolve("@anthropic-ai/claude-agent-sdk")),
-      ),
-      "package.json",
-    ),
-    "utf8",
-  ),
-).version;
+export const claudeSdkVersion = packageVersion(
+  import.meta.resolve("@anthropic-ai/claude-agent-sdk"),
+);
 
 function options(cwd: string): Options {
   return {
@@ -76,12 +65,7 @@ function options(cwd: string): Options {
   };
 }
 
-/** Runs one session in `cwd`, handing over every event as it arrives. */
-export async function runClaude(
-  prompt: string,
-  cwd: string,
-  record: (event: unknown) => void,
-): Promise<{ succeeded: boolean }> {
+export const runClaude: RunSession = async (prompt, cwd, record) => {
   // The prompt is held back until the login has been checked.
   const loginChecked = Promise.withResolvers<void>();
   let accepted = false;
@@ -146,7 +130,7 @@ export async function runClaude(
 
   if (refusal) throw new SessionRefused(refusal);
   return { succeeded };
-}
+};
 
 // Account details are only inspected here, never printed or recorded.
 function loginProblem(account: AccountInfo): string | undefined {
