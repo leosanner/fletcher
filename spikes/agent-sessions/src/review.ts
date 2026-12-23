@@ -18,7 +18,7 @@ const opaque = /[A-Za-z0-9+_=-]{32,}/g;
 const looksRandom = (value: string) =>
   /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value);
 // Identifiers that the providers make up, which only relate events.
-const identifierKey = /(id|ids|uuid|uuids|signature)$/i;
+const identifierKey = /(id|ids|uuid|uuids)$/i;
 const identifierValue = /^(toolu|msg|req|call|fc|rs)_/;
 
 const assignment = /^(?:export |declare -x )?([A-Z][A-Z0-9_]{2,})=(?=\S)/gm;
@@ -32,9 +32,7 @@ const ordinaryVariable =
 
 // Kept because the spec leaves event data as it is; the developer decides.
 const keptFields: Record<string, string> = {
-  rate_limit_info: "account usage limits are kept",
-  credential_expires_at: "the login's expiry time is kept",
-  signature: "opaque signatures are kept",
+  rate_limit_info: "rate limit status and window type are kept",
 };
 
 function lookAt(

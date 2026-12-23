@@ -305,6 +305,152 @@ describe("redaction", () => {
   });
 });
 
+describe("account and machine details", () => {
+  it("replaces usage levels, reset times and overage, keeping the fields", () => {
+    const limits = (utilization: number, resetsAt: number) =>
+      event(0, {
+        type: "rate_limit_event",
+        rate_limit_info: {
+          status: "allowed",
+          resetsAt,
+          rateLimitType: "five_hour",
+          overageStatus: "rejected",
+          overageDisabledReason: "made_up_reason",
+          isUsingOverage: false,
+          unifiedWindows: {
+            five_hour: { status: "allowed", resetsAt, utilization },
+          },
+        },
+      });
+    const { lines, report, review } = redact(limits(0.42, 1900000000));
+    expect(lines[0].event).toEqual({
+      type: "rate_limit_event",
+      rate_limit_info: {
+        status: "allowed",
+        resetsAt: "<RESET_1>",
+        rateLimitType: "five_hour",
+        overageStatus: "<OVERAGE_1>",
+        overageDisabledReason: "<OVERAGE_2>",
+        isUsingOverage: "<OVERAGE_3>",
+        unifiedWindows: {
+          five_hour: {
+            status: "allowed",
+            resetsAt: "<RESET_1>",
+            utilization: "<USAGE_1>",
+          },
+        },
+      },
+    });
+    expect(report.redactions).toContainEqual({
+      file: "recordings/claude/fix-bug.jsonl",
+      replaced: "<RESET_1>",
+      kind: "usage limit reset time",
+      count: 2,
+    });
+    expect(review).toContain("<USAGE_1> (subscription usage level) x1");
+    expect(review).toContain("rate limit status and window type are kept");
+  });
+
+  it("replaces the login's expiry time", () => {
+    const { lines, review } = redact(
+      event(0, { type: "x", credential_expires_at: "2031-05-06T07:08:09Z" }),
+    );
+    expect(lines[0].event).toEqual({
+      type: "x",
+      credential_expires_at: "<EXPIRY_1>",
+    });
+    expect(review).toContain("<EXPIRY_1> (login expiry time) x1");
+  });
+
+  it("replaces thinking signatures, whole or streamed in pieces", () => {
+    const stream = (inner: Record<string, unknown>) =>
+      event(0, { type: "stream_event", event: inner });
+    const piece = (signature: string) =>
+      stream({
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "signature_delta", signature },
+      });
+    const block = (signature: string) => ({
+      type: "thinking",
+      thinking: "",
+      signature,
+    });
+    const { lines, text, report } = redact(
+      stream({
+        type: "content_block_start",
+        index: 0,
+        content_block: block(""),
+      }),
+      piece("madeUpFirstHalf+"),
+      piece("madeUpSecondHalf=="),
+      event(1, {
+        type: "assistant",
+        message: {
+          content: [block("madeUpFirstHalf+madeUpSecondHalf==")],
+        },
+      }),
+      // Not a thinking block's: an ordinary field of that name.
+      event(2, { type: "user", tool: { signature: "add(a, b)" } }),
+    );
+    expect(text).not.toContain("madeUp");
+    expect(lines[0].event.event.content_block).toEqual(block(""));
+    expect(lines[1].event.event.delta.signature).toBe("<SIGNATURE_1>");
+    expect(lines[2].event.event.delta.signature).toBe("");
+    expect(lines[3].event.message.content).toEqual([block("<SIGNATURE_1>")]);
+    expect(lines[4].event.tool.signature).toBe("add(a, b)");
+    expect(report.redactions).toContainEqual({
+      file: "recordings/claude/fix-bug.jsonl",
+      replaced: "<SIGNATURE_1>",
+      kind: "thinking signature",
+      count: 2,
+    });
+  });
+
+  it("replaces process ids in socket paths and the user id in temp paths", () => {
+    const { lines, text, review } = redact(
+      event(0, {
+        type: "system",
+        messaging_socket_path: "/tmp/cc-socks/48213.sock",
+        output_file: "/private/tmp/claude-707/-sample/tasks/a707.output",
+        mangled: "/x/-private-tmp-claude-707-sample/a",
+        other: "48213 lines, port 707, sample.sock",
+      }),
+    );
+    expect(lines[0].event).toEqual({
+      type: "system",
+      messaging_socket_path: "/tmp/cc-socks/<PID_1>.sock",
+      output_file: "/private/tmp/claude-<UID_1>/-sample/tasks/a707.output",
+      mangled: "/x/-private-tmp-claude-<UID_1>-sample/a",
+      other: "48213 lines, port 707, sample.sock",
+    });
+    expect(text).toContain("<PID_1>");
+    expect(review).toContain("<PID_1> (process id) x1");
+    expect(review).toContain("<UID_1> (numeric user id) x2");
+  });
+
+  it("replaces the local file times of a long listing, and no other date", () => {
+    const listing = (a: string, b: string, c: string) =>
+      [
+        "total 8",
+        `drwx------@   6 ada  staff    192 ${a} .`,
+        `-rw-r--r--    1 ada  staff    113 ${b} package.json`,
+        `-rw-r--r--+   1 ada  staff      9 ${c} old May  4 10:11 notes`,
+        "Released Dec 22 21:30, built 12:00",
+      ].join("\n");
+    const { lines, review } = redact(
+      event(0, {
+        type: "x",
+        output: listing("Dec 22 21:30", "Jan  3 09:05", "Mar  9  2029"),
+      }),
+    );
+    expect(lines[0].event.output).toBe(
+      listing("<TIME_1>", "<TIME_2>", "<TIME_3>").replaceAll("ada", "<USER_1>"),
+    );
+    expect(review).toContain("<TIME_1> (local file time) x1");
+  });
+});
+
 const meta = (path: string, fields: Record<string, string>) => ({
   path,
   content: JSON.stringify({

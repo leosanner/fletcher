@@ -27,6 +27,14 @@ const kinds = {
   EMAIL: "email address",
   ID: "account or organisation identifier",
   SECRET: "secret",
+  USAGE: "subscription usage level",
+  RESET: "usage limit reset time",
+  OVERAGE: "overage status",
+  EXPIRY: "login expiry time",
+  SIGNATURE: "thinking signature",
+  PID: "process id",
+  UID: "numeric user id",
+  TIME: "local file time",
 };
 type Label = keyof typeof kinds;
 
@@ -159,6 +167,55 @@ const temporaryPatterns = [
   /(?<=-)(?:private-)?var-folders-[A-Za-z0-9]{2}-[A-Za-z0-9-]+?-T(?![A-Za-z0-9])/g,
 ];
 
+// Fields that describe the account, whatever they hold.
+const limitFields: Record<string, Label> = {
+  utilization: "USAGE",
+  surpassedThreshold: "USAGE",
+  resetsAt: "RESET",
+  overageResetsAt: "RESET",
+  overageStatus: "OVERAGE",
+  overageDisabledReason: "OVERAGE",
+  isUsingOverage: "OVERAGE",
+};
+
+// What carries a thinking block's signature, whole or as a piece of it.
+const signed = ["thinking", "signature_delta"];
+
+/** What a field gives away by its name, whatever it holds. */
+function fieldLabel(
+  owner: Record<string, unknown>,
+  name: string,
+  inLimits: boolean,
+): Label | undefined {
+  if (name === "credential_expires_at") return "EXPIRY";
+  if (name === "signature" && signed.includes(owner.type as string)) {
+    return "SIGNATURE";
+  }
+  if (inLimits && Object.hasOwn(limitFields, name)) return limitFields[name];
+}
+
+// Numbers that only their place in a path tells apart from other numbers.
+const numbersInPaths: { label: Label; context: Required<Context> }[] = [
+  {
+    label: "PID",
+    context: { before: "(?<=/)", after: "(?=\\.sock(?![A-Za-z0-9]))" },
+  },
+  {
+    // Claude Code names its temporary directory after the user's id.
+    label: "UID",
+    context: {
+      before: "(?<=[/-]tmp[/-]claude-)",
+      after: "(?![A-Za-z0-9])",
+    },
+  },
+];
+
+// A file's time in `ls -l` output is local, so beside the events' UTC times it
+// gives away the time zone. Only there: other dates are event data.
+const listingEntry =
+  "(?<=(?:^|\\n)[-bcdlps][-rwxsStT]{9}[@+.]?[ \\t]+\\d+(?:[ \\t]+[^ \\t\\n]+){2}[ \\t]+\\d+[ \\t]+)";
+const fileTime = "[A-Z][a-z]{2}[ \\t]+\\d{1,2}[ \\t]+(?:\\d\\d:\\d\\d|\\d{4})";
+
 export function createRedactor(machine: Machine) {
   const values = new Map<string, Value>();
 
@@ -234,6 +291,14 @@ export function createRedactor(machine: Machine) {
         add("ID", text);
       }
     }
+    for (const { label, context } of numbersInPaths) {
+      const number = new RegExp(`${context.before}\\d+${context.after}`, "g");
+      for (const [value] of text.matchAll(number)) add(label, value, context);
+    }
+    const listed = new RegExp(`${listingEntry}${fileTime}`, "g");
+    for (const [time] of text.matchAll(listed)) {
+      add("TIME", time, { before: listingEntry });
+    }
     for (const pattern of temporaryPatterns) {
       for (const [path] of text.matchAll(pattern)) {
         add("TMPDIR", path, {}, mangle(path).replace(/^-?(private-)?/, ""));
@@ -280,7 +345,10 @@ export function createRedactor(machine: Machine) {
   const placeholders = new Map<string, string>();
   const counters = new Map<Label, number>();
 
-  function placeholderFor({ label, identity }: Value) {
+  function placeholderFor({
+    label,
+    identity,
+  }: Pick<Value, "label" | "identity">) {
     const key = `${label} ${identity}`;
     let placeholder = placeholders.get(key);
     if (!placeholder) {
@@ -303,6 +371,22 @@ export function createRedactor(machine: Machine) {
       anywhere: new RegExp(source, "gi"),
       atStart: new RegExp(source, "iy"),
     };
+  }
+
+  /** The value's placeholder, with this use of it counted. */
+  function count(
+    value: Pick<Value, "label" | "identity">,
+    replaced: Map<string, Replaced>,
+  ) {
+    const placeholder = placeholderFor(value);
+    const entry = replaced.get(placeholder) ?? {
+      placeholder,
+      kind: kinds[value.label],
+      count: 0,
+    };
+    entry.count++;
+    replaced.set(placeholder, entry);
+    return placeholder;
   }
 
   /**
@@ -337,14 +421,7 @@ export function createRedactor(machine: Machine) {
         const value = sorted[
           match.findIndex((group, i) => i && group) - 1
         ] as Value;
-        const placeholder = placeholderFor(value);
-        const entry = replaced.get(placeholder) ?? {
-          placeholder,
-          kind: kinds[value.label],
-          count: 0,
-        };
-        entry.count++;
-        replaced.set(placeholder, entry);
+        const placeholder = count(value, replaced);
         return { start, end: start + match[0].length, placeholder };
       });
   }
@@ -379,5 +456,23 @@ export function createRedactor(machine: Machine) {
     });
   }
 
-  return { detect, replace };
+  /** Replaces, in place, what a line's field names give away. */
+  function withholdFields(
+    value: unknown,
+    replaced: Map<string, Replaced>,
+    inLimits = false,
+  ) {
+    if (typeof value !== "object" || value === null) return;
+    const owner = value as Record<string, unknown>;
+    for (const [name, item] of Object.entries(owner)) {
+      const label = fieldLabel(owner, name, inLimits);
+      if (label && item !== null && item !== "") {
+        owner[name] = count({ label, identity: String(item) }, replaced);
+      } else {
+        withholdFields(item, replaced, inLimits || name === "rate_limit_info");
+      }
+    }
+  }
+
+  return { detect, replace, withholdFields };
 }

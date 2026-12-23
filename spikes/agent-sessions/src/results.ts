@@ -68,7 +68,7 @@ function streamedPieces(lines: unknown[]) {
     if (inner.type === "content_block_start") close(`${owner}${inner.index} `);
     const { delta } = inner;
     if (!isObject(delta)) continue;
-    for (const field of ["text", "partial_json", "thinking"]) {
+    for (const field of ["text", "partial_json", "thinking", "signature"]) {
       if (typeof delta[field] !== "string") continue;
       const key = `${owner}${inner.index} ${field}`;
       let pieces = open.get(key);
@@ -144,6 +144,15 @@ export function buildResults(
   const redacted = parsed.map(({ path, lines }) => {
     const replaced = new Map<string, Replaced>();
     redactions.push({ file: path, replaced });
+    // A signature is replaced as one, not piece by piece.
+    for (const pieces of streamedPieces(lines)) {
+      if (pieces[0]?.field !== "signature") continue;
+      const whole = joined(pieces).join("");
+      pieces.forEach(({ delta }, index) => {
+        delta.signature = index ? "" : whole;
+      });
+    }
+    for (const line of lines) redactor.withholdFields(line, replaced);
     const done = new Map<Fields, string>();
     for (const pieces of streamedPieces(lines)) {
       const texts = redactor.replace(joined(pieces), replaced);
