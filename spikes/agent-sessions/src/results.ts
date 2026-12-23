@@ -1,9 +1,12 @@
 import { type Fields, isObject } from "./json.ts";
-import { createRedactor, type Machine, type Replaced } from "./redact.ts";
-import { buildReport } from "./report.ts";
+import {
+  createRedactor,
+  type Machine,
+  namesId,
+  type Replaced,
+} from "./redact.ts";
+import { buildReport, publishedPath } from "./report.ts";
 import { buildReview } from "./review.ts";
-
-export type { Machine };
 
 /** A file of the raw output, its path relative to the raw folder. */
 export type RawFile = { path: string; content: string };
@@ -17,7 +20,7 @@ function mapStrings(
 ): unknown {
   if (typeof value === "string") return change(value, key);
   // Identifiers can be numbers too.
-  if (typeof value === "number" && key !== undefined) {
+  if (typeof value === "number" && key !== undefined && namesId(key)) {
     const text = String(value);
     const changed = change(text, key);
     return changed === text ? value : changed;
@@ -26,12 +29,19 @@ function mapStrings(
     return value.map((item) => mapStrings(item, change, skip, key));
   }
   if (!isObject(value)) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([name, item]) => [
-      change(name),
-      skip(value, name) ? item : mapStrings(item, change, skip, name),
-    ]),
-  );
+  const out: Fields = {};
+  for (const [name, item] of Object.entries(value)) {
+    // Two keys may get the same placeholder, and neither may be lost.
+    const changed = change(name);
+    let unused = changed;
+    for (let i = 2; Object.hasOwn(out, unused); i++) {
+      unused = `${changed} (${i})`;
+    }
+    out[unused] = skip(value, name)
+      ? item
+      : mapStrings(item, change, skip, name);
+  }
+  return out;
 }
 
 type Piece = { delta: Fields; field: string };
@@ -41,26 +51,36 @@ type Piece = { delta: Fields; field: string };
  * or a secret can be cut between two of them.
  */
 function streamedPieces(lines: unknown[]) {
-  const streams = new Map<string, Piece[]>();
+  const streams: Piece[][] = [];
+  const open = new Map<string, Piece[]>();
+  // A new message or block starts new text under the same index.
+  const close = (prefix: string) => {
+    for (const key of open.keys()) {
+      if (key.startsWith(prefix)) open.delete(key);
+    }
+  };
   for (const line of lines) {
     if (!isObject(line) || !isObject(line.event)) continue;
-    const { event: inner, api_message_id, parent_tool_use_id } = line.event;
-    if (!isObject(inner) || !isObject(inner.delta)) continue;
+    const { event: inner, parent_tool_use_id: parent = null } = line.event;
+    if (!isObject(inner)) continue;
+    const owner = `${parent} `;
+    if (inner.type === "message_start") close(owner);
+    if (inner.type === "content_block_start") close(`${owner}${inner.index} `);
     const { delta } = inner;
+    if (!isObject(delta)) continue;
     for (const field of ["text", "partial_json", "thinking"]) {
       if (typeof delta[field] !== "string") continue;
-      const key = JSON.stringify([
-        api_message_id,
-        parent_tool_use_id,
-        inner.index,
-        field,
-      ]);
-      const pieces = streams.get(key) ?? [];
+      const key = `${owner}${inner.index} ${field}`;
+      let pieces = open.get(key);
+      if (!pieces) {
+        pieces = [];
+        open.set(key, pieces);
+        streams.push(pieces);
+      }
       pieces.push({ delta, field });
-      streams.set(key, pieces);
     }
   }
-  return [...streams.values()];
+  return streams;
 }
 
 const joined = (pieces: Piece[]) =>
@@ -91,7 +111,15 @@ export function buildResults(files: RawFile[], machine: Machine) {
   // replaced in all others.
   for (const { lines } of parsed) {
     for (const pieces of streamedPieces(lines)) {
-      redactor.detect(joined(pieces).join(""));
+      const texts = joined(pieces);
+      const text = texts.join("");
+      redactor.detect(text);
+      // Where a piece starts, a value can begin right after a letter.
+      let start = 0;
+      for (const piece of texts) {
+        if (start) redactor.detect(text.slice(start, start + 4096));
+        start += piece.length;
+      }
     }
     for (const line of lines) {
       mapStrings(
@@ -130,7 +158,7 @@ export function buildResults(files: RawFile[], machine: Machine) {
   });
 
   const recordings = redacted.map(({ path, lines }) => ({
-    path: `recordings/${path}`,
+    path: publishedPath(path),
     content: path.endsWith(".jsonl")
       ? lines.map((line) => `${JSON.stringify(line)}\n`).join("")
       : `${JSON.stringify(lines[0], null, 2)}\n`,
@@ -138,7 +166,7 @@ export function buildResults(files: RawFile[], machine: Machine) {
 
   const replacements = redactions.flatMap(({ file, replaced }) =>
     Array.from(replaced.values(), ({ placeholder, kind, count }) => ({
-      file: `recordings/${file}`,
+      file: publishedPath(file),
       replaced: placeholder,
       kind,
       count,

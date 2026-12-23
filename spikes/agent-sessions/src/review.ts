@@ -1,6 +1,11 @@
 import { fields, isObject } from "./json.ts";
-import type { Machine } from "./redact.ts";
-import type { Recorded, Report } from "./report.ts";
+import {
+  environmentValues,
+  escapePattern,
+  type Machine,
+  secretAssignments,
+} from "./redact.ts";
+import { publishedPath, type RawOutput, type Report } from "./report.ts";
 
 // The list the developer reads before approving anything. It points at what is
 // left that may be sensitive, without ever quoting a whole value.
@@ -54,21 +59,25 @@ function lookAt(
     }
   }
   for (const [host] of text.matchAll(webAddress)) found(`web address: ${host}`);
+  for (const { name, value } of secretAssignments(text)) {
+    if (!value.startsWith("<")) found(`value beside the name ${name}`);
+  }
   for (const [path] of text.matchAll(homePath)) {
-    found(
-      `path in the home directory: ${path.replace(opaque, (part) => mask(part))}`,
-    );
+    // The names further down may say more than the list should.
+    const [home, first = "", ...rest] = path.split("/");
+    const folder = first.replace(opaque, (part) => mask(part));
+    const more = rest.length ? "/…" : "";
+    found(`path in the home directory: ${home}/${folder}${more}`);
   }
   for (const part of machine.names.flatMap((name) => name.split(/\s+/))) {
     if (part.length < 3) continue;
     const word = new RegExp(
-      `(?<![A-Za-z])${part.replace(/\W/g, "\\$&")}(?![A-Za-z])`,
+      `(?<![A-Za-z])${escapePattern(part)}(?![A-Za-z])`,
       "i",
     );
     if (word.test(text)) found(`part of a personal name: ${mask(part)}`);
   }
-  for (const [name, value] of Object.entries(machine.env)) {
-    if (!value || value.length < 8 || value.startsWith("/")) continue;
+  for (const { name, value } of environmentValues(machine.env, 8)) {
     if (!ordinaryVariable.test(name) && text.includes(value)) {
       found(`value of the environment variable ${name}`);
     }
@@ -89,7 +98,7 @@ function walk(
 }
 
 /** Each finding once, with the lines it is on. */
-function findings({ lines }: Recorded, machine: Machine) {
+function findings({ lines }: RawOutput, machine: Machine) {
   const found = new Map<string, number[]>();
   const kept = new Set<string>();
   lines.forEach((line, index) => {
@@ -115,12 +124,12 @@ function findings({ lines }: Recorded, machine: Machine) {
 }
 
 export function buildReview(
-  recorded: Recorded[],
+  recorded: RawOutput[],
   redactions: Report["redactions"],
   machine: Machine,
 ): string {
   const sections = recorded.map((recording) => {
-    const file = `recordings/${recording.path}`;
+    const file = publishedPath(recording.path);
     const replaced = redactions
       .filter((redaction) => redaction.file === file)
       .map((r) => `- ${r.replaced} (${r.kind}) x${r.count}`);
@@ -137,7 +146,7 @@ export function buildReview(
     ].join("\n");
   });
   return [
-    "# Recordings to review",
+    "# Files to review before publishing",
     "Read every file before approving it: this list cannot find everything.",
     ...sections,
     "",

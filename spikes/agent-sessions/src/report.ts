@@ -78,11 +78,14 @@ type Scenario = Report["scenarios"][number];
 type Usage = z.infer<typeof tokenUsage>;
 type Provider = z.infer<typeof providerName>;
 
-export type Recorded = {
+export type RawOutput = {
   /** Relative to the raw folder, such as `claude/fix-bug.jsonl`. */
   path: string;
   lines: unknown[];
 };
+
+/** Where the redacted copy of a raw file goes, among the results. */
+export const publishedPath = (path: string) => `recordings/${path}`;
 
 const unique = (values: unknown[]) =>
   [...new Set(values.filter((v): v is string => typeof v === "string"))].sort();
@@ -194,11 +197,14 @@ function codexRunningTotal(turn: Fields[]): Usage | "missing" {
   return usage.success ? usage.data : "missing";
 }
 
-function usageOf(provider: Provider, turns: Fields[][]) {
-  if (provider === "claude") {
-    const each = turns.map(claudeUsage);
-    return { each, total: sum(each) };
-  }
+/** Claude reports each turn's own usage. */
+function claudeUsageOf(turns: Fields[][]) {
+  const each = turns.map(claudeUsage);
+  return { each, total: sum(each) };
+}
+
+/** Codex reports the session's total, so a turn's share is what it added. */
+function codexUsageOf(turns: Fields[][]) {
   const totals = turns.map(codexRunningTotal);
   const each = totals.map((total, index) => {
     const before = totals.slice(0, index);
@@ -215,16 +221,19 @@ function usageOf(provider: Provider, turns: Fields[][]) {
   return { each, total: totals.at(-1) ?? "missing" };
 }
 
-function modelsUsed(provider: Provider, lines: Fields[]) {
-  const events = eventsOf(lines);
-  if (provider === "claude") {
-    return unique(
-      events.flatMap((event) => Object.keys(fields(claudeModelUsage(event)))),
-    );
+const claudeModels = (lines: Fields[]) =>
+  unique(
+    eventsOf(lines).flatMap((event) =>
+      Object.keys(fields(claudeModelUsage(event))),
+    ),
+  );
+
+// Codex's events name no model; its saved session does. A turn that did not
+// complete does not show that the model ran.
+function codexModels(lines: Fields[]) {
+  if (!eventsOf(lines).some((event) => event.type === "turn.completed")) {
+    return [];
   }
-  // Codex's events name no model; its saved session does. A turn that did not
-  // complete does not show that the model ran.
-  if (!events.some((event) => event.type === "turn.completed")) return [];
   return unique(
     notesOf(lines, "saved_settings").flatMap((note) =>
       Array.isArray(note.turns)
@@ -234,19 +243,23 @@ function modelsUsed(provider: Provider, lines: Fields[]) {
   );
 }
 
-function notes(provider: Provider, lines: Fields[]) {
+function codexNotes(lines: Fields[]) {
   const usedSubagent = eventsOf(lines).some(
     (event) => fields(event.item).type === "sub_agent_activity",
   );
-  return provider === "codex" && usedSubagent
-    ? ["The token usage leaves out the subagents'."]
-    : [];
+  return usedSubagent ? ["The token usage leaves out the subagents'."] : [];
 }
+
+/** What is computed differently for each provider. */
+const byProvider = {
+  claude: { usage: claudeUsageOf, models: claudeModels, notes: () => [] },
+  codex: { usage: codexUsageOf, models: codexModels, notes: codexNotes },
+};
 
 const recordingPath = /^(claude|codex)\/(.+?)(\.electron)?\.jsonl$/;
 
 function scenario(
-  { path, lines }: Recorded,
+  { path, lines }: RawOutput,
   meta: Fields,
 ): Scenario | undefined {
   const match = recordingPath.exec(path);
@@ -254,7 +267,7 @@ function scenario(
   const provider = match[1] as Provider;
   const recorded = lines.map(fields);
   const turns = turnsOf(recorded);
-  const usage = usageOf(provider, turns);
+  const usage = byProvider[provider].usage(turns);
   const summaries = turns.map((turn, index) => ({
     outcome: turnOutcome(turn),
     durationMs: duration(turn),
@@ -272,10 +285,10 @@ function scenario(
     provider,
     scenario: match[2] as string,
     host: match[3] ? "electron" : "node",
-    recording: `recordings/${path}`,
+    recording: publishedPath(path),
     modelRequested:
       typeof meta.model === "string" ? meta.model : ("missing" as const),
-    modelsUsed: orNone(modelsUsed(provider, recorded)),
+    modelsUsed: orNone(byProvider[provider].models(recorded)),
     outcome:
       summaries.find((turn) => turn.outcome !== "succeeded")?.outcome ??
       "succeeded",
@@ -285,12 +298,12 @@ function scenario(
     tokenUsage: usage.total,
     turns: summaries,
     eventCounts,
-    notes: notes(provider, recorded),
+    notes: byProvider[provider].notes(recorded),
   };
 }
 
 export function buildReport(
-  recorded: Recorded[],
+  recorded: RawOutput[],
   operatingSystem: Report["environment"]["operatingSystem"],
   redactions: Report["redactions"],
 ): Report {
@@ -326,7 +339,7 @@ export function buildReport(
       modelsUsed: orNone(
         unique(
           recordings.flatMap(({ lines }) =>
-            modelsUsed(name, lines.map(fields)),
+            byProvider[name].models(lines.map(fields)),
           ),
         ),
       ),

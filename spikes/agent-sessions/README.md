@@ -39,7 +39,7 @@ Each session works in a new copy of `sample-repo/` in the system's temporary dir
 
 `pnpm spike:results` turns everything in `raw/`, side attempts included, into redacted recordings and `report.json` in `docs/research/agent-sessions/`, where git ignores both until they are approved. It runs no session. The list of what to check before approving is printed and saved as `raw/review.md`. Each run replaces the earlier results, including anything added to `report.json` by hand.
 
-Replaced are the home and repository paths, temporary directories, the username, machine name, personal names, email addresses, account and organisation identifiers, and secrets. A value keeps one placeholder everywhere, also when a provider streams it in pieces. Names and accounts come from git's config and `~/.claude.json`; secrets are found by their format, their field or variable name, and the environment the command runs in. None of this is proof that nothing is left: read the recordings.
+Replaced are the home and repository paths, temporary directories, the username, machine name, personal names, email addresses, account and organisation identifiers, and secrets. A value keeps one placeholder everywhere, also when a provider streams it in pieces. Names and accounts come from git's config and `~/.claude.json`; secrets are found by their format, their field or variable name, and the environment the command runs in. What a secret-like name holds is left alone where it reads as code, a type or a plain word; the review list points at it by name. None of this is proof that nothing is left: read the recordings.
 
 In the report:
 

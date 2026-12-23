@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildResults, type Machine } from "./results.ts";
+import type { Machine } from "./redact.ts";
+import { buildResults } from "./results.ts";
 
 // Everything here is made up.
 const machine: Machine = {
@@ -189,6 +190,91 @@ describe("redaction", () => {
     expect(first?.event.config).toMatchObject({ apiKeySource: "none" });
     expect(first?.event.usage).toEqual({ total_tokens: 12 });
     expect(second?.event.again).toMatch(/^<SECRET_\d+>$/);
+  });
+
+  const stdout = (text: string, env: Machine["env"] = {}) =>
+    buildResults(
+      [recording("claude/a.jsonl", event(0, { type: "x", stdout: text }))],
+      { ...machine, env },
+    );
+
+  it.each([
+    ['{"refresh_token": "made-up-refresh-1"}', "made-up-refresh-1"],
+    ['{"id_token":"made-up-identity-1"}', "made-up-identity-1"],
+    ["Authorization: Basic dXNlcjptYWRldXA=", "dXNlcjptYWRldXA="],
+    ["Cookie: session=made-up-session-1; a=b", "made-up-session-1"],
+    ["x-api-key: made-up-header-key-1", "made-up-header-key-1"],
+    ["DB_PASSWORD=hunter$2supersecret", "2supersecret"],
+    ["API_SECRET='ab(cdEFGH1234'", "cdEFGH1234"],
+    ["api_key=made-up-lower-1", "made-up-lower-1"],
+    ["token = made-up-spaced-1", "made-up-spaced-1"],
+    ["DB_PASSWORD=correcthorsebattery", "correcthorsebattery"],
+    ["postgres://u:p4@db.test", ":p4@"],
+  ])("removes the secret in %s", (text, secret) => {
+    expect(stdout(text).recordings[0]?.content).not.toContain(secret);
+  });
+
+  it("removes an encoded form of a secret from the environment", () => {
+    const value = "made-up-encoded-secret";
+    const encoded = Buffer.from(value).toString("base64").replace(/=+$/, "");
+    const { recordings } = stdout(`blob ${encoded}==`, { MY_SECRET: value });
+    expect(recordings[0]?.content).not.toContain(encoded);
+  });
+
+  it.each([
+    "postgres://u:p@ss type",
+    'accountId: string; API_TOKEN: string; "type":"string"',
+    "const API_KEY: process.env.API_KEY; token = lexer.next(); token: result",
+    "MAX_THINKING_TOKENS=128000 and 128000",
+  ])("leaves ordinary text alone: %s", (text) => {
+    const { recordings } = buildResults(
+      [
+        recording(
+          "claude/a.jsonl",
+          event(0, { type: "string", stdout: text, max: 128000 }),
+        ),
+      ],
+      { ...machine, env: { MAX_THINKING_TOKENS: "128000" } },
+    );
+    const { event: kept } = JSON.parse(recordings[0]?.content ?? "");
+    expect(kept).toMatchObject({ type: "string", max: 128000 });
+    expect(kept.stdout.replace(/:<SECRET_1>@/, ":p@")).toBe(text);
+  });
+
+  it("keeps both of two keys that get the same placeholder", () => {
+    const { lines } = redact(
+      event(0, { type: "x", "Bob@corp.test": 1, "bob@corp.test": 2 }),
+    );
+    expect(lines[0].event).toEqual({
+      type: "x",
+      "<EMAIL_1>": 1,
+      "<EMAIL_1> (2)": 2,
+    });
+  });
+
+  it("finds what starts a piece, right after the text before it", () => {
+    const stream = (event_: Record<string, unknown>) =>
+      event(0, { type: "stream_event", event: event_ });
+    const delta = (text: string) =>
+      stream({
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "text_delta", text },
+      });
+    const { text, lines } = redact(
+      delta("Running it"),
+      delta("sk-ant-api03-AAAA1111"),
+      delta("BBBB2222CCCC3333"),
+      delta(" for"),
+      delta("ada now /Us"),
+      // A new message: its text does not continue the one before.
+      stream({ type: "message_start" }),
+      delta("ers/ada"),
+    );
+    expect(text).not.toContain("AAAA1111");
+    expect(text).not.toContain("BBBB2222");
+    expect(lines[4].event.event.delta.text).toBe("<USER_1> now /Us");
+    expect(lines[6].event.event.delta.text).toBe("ers/<USER_1>");
   });
 
   it("finds a value split across streamed pieces", () => {
@@ -535,6 +621,35 @@ describe("review list", () => {
     expect(review).not.toContain("initrode-project");
     expect(review).not.toContain("initech-secretive");
     expect(review).not.toContain("4b0c9f3e");
+  });
+
+  it("points at what is left beside a secret's name, without the value", () => {
+    const { review } = buildResults(
+      [
+        recording(
+          "claude/a.jsonl",
+          event(0, { type: "x", t: "DB_PASSWORD=abc12 token: result" }),
+        ),
+      ],
+      machine,
+    );
+    expect(review).toContain("line 1: value beside the name DB_PASSWORD");
+    expect(review).toContain("line 1: value beside the name token");
+    expect(review).not.toContain("abc12");
+  });
+
+  it("shows only the first folder of a path in the home directory", () => {
+    const { review } = buildResults(
+      [
+        recording(
+          "claude/a.jsonl",
+          event(0, { type: "x", t: "/Users/ada/notes/pin-4821.txt" }),
+        ),
+      ],
+      machine,
+    );
+    expect(review).toContain("path in the home directory: <HOME>/notes/…");
+    expect(review).not.toContain("4821");
   });
 
   it("never prints a secret, replaced or not", () => {

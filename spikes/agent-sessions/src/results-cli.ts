@@ -10,7 +10,8 @@ import { arch, homedir, hostname, platform, release, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fields } from "./json.ts";
 import { spikeDir } from "./paths.ts";
-import { buildResults, type Machine } from "./results.ts";
+import type { Machine } from "./redact.ts";
+import { buildResults } from "./results.ts";
 
 // `pnpm spike:results`: turns `raw/` into the redacted results and the list to
 // review. No session is run.

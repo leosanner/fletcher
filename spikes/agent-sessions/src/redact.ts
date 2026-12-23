@@ -52,23 +52,86 @@ type Value = {
 
 export type Replaced = { placeholder: string; kind: string; count: number };
 
-const escapePattern = (text: string) =>
+export const escapePattern = (text: string) =>
   text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 
 /** How Claude Code writes a path into the name of a directory. */
 const mangle = (path: string) => path.replace(/[^A-Za-z0-9]/g, "-");
 
-const secretName = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|_PASS$/i;
+const secretEnding =
+  /(api[_-]?key|access[_-]?key([_-]?id)?|private[_-]?key|token|secret([_-]?(access[_-]?)?key)?|passw(or)?d|credentials?|cookie|authorization)$/i;
+const secretVariable =
+  /(^|_)(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?|PASS)(_[A-Z0-9]+)*$/;
 
-const secretKey =
-  /(api[_-]?key|secret|password|passwd|authorization|cookie|credentials?|(^|[_-]|access|refresh|auth|session|id)token)$/i;
+/** Whether a field or variable of this name holds a secret. */
+export const namesSecret = (name: string) =>
+  secretEnding.test(name) || secretVariable.test(name);
 
 const idKey =
   /^((chatgpt_)?(account|organi[sz]ation|org|user)_?(id|uuid)|(organi[sz]ation|org)_?name)$/i;
 
+export const namesId = (name: string) => idKey.test(name);
+
+// Words that stand where a value would in types, code and HTTP headers.
+const notAValue =
+  /^(string|number|boolean|undefined|null|true|false|object|unknown|required|optional|redacted|bearer|basic)\b[^A-Za-z0-9]*$/i;
+const reference = /^(\$\{?\w+\}?$|\$\(|<)/;
+const dottedName = /^[A-Za-z_]\w*(\??\.[A-Za-z_]\w*)+\W*$/;
+const call = /^[A-Za-z_][\w.]*\(/;
+const plainWord = /^[A-Za-z_]+\W*$/;
+
+type Assignment = {
+  name: string;
+  value: string;
+  quoted: boolean;
+  /** `NAME=value`, as environments write it: no spaces, an upper case name. */
+  variable: boolean;
+};
+
+const assignmentHead =
+  /(?<![A-Za-z0-9_-])([A-Za-z0-9_-]+)\\?["']?([ \t]*[:=][ \t]*)/g;
+const assignedValue =
+  /\\"([^"\\\r\n]+)\\"|"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s"',;`\\]+)/y;
+
+/** Everything in `text` that gives a secret-like name a value. */
+export function* secretAssignments(text: string): Generator<Assignment> {
+  for (const head of text.matchAll(assignmentHead)) {
+    const [whole, name = "", separator] = head;
+    if (!namesSecret(name)) continue;
+    assignedValue.lastIndex = head.index + whole.length;
+    const match = assignedValue.exec(text);
+    if (!match) continue;
+    const [, escaped, double, single, bare] = match;
+    yield {
+      name,
+      value: escaped ?? double ?? single ?? bare ?? "",
+      quoted: bare === undefined,
+      variable: separator === "=" && name === name.toUpperCase(),
+    };
+  }
+}
+
+/** Whether what a secret-like name holds is a secret, and not code or a type. */
+function isCredential({ name, value, quoted, variable }: Assignment) {
+  if (value.length < 6) return false;
+  if (notAValue.test(value) || reference.test(value)) return false;
+  if (/^\d+$/.test(value) && !/passw|secret/i.test(name)) return false;
+  if (quoted) return true;
+  if (dottedName.test(value) || call.test(value)) return false;
+  return variable || !plainWord.test(value);
+}
+
+/** The variables long enough to be searched for, and not merely a path. */
+export const environmentValues = (env: Machine["env"], minLength: number) =>
+  Object.entries(env).flatMap(([name, value]) =>
+    value && value.length >= minLength && !value.startsWith("/")
+      ? [{ name, value }]
+      : [],
+  );
+
 // Each captures the secret in its first group, or is the secret as a whole.
 const secretPatterns = [
-  /(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}/g,
+  /(?<![A-Za-z0-9])sk-(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{16,}/g,
   /(?<![A-Za-z0-9])(gh[pousr]|github_pat|glpat|npm|hf|napi|vcp|whsec|[rs]k_live|[rs]k_test)[_-][A-Za-z0-9_-]{16,}/g,
   /(?<![A-Za-z0-9])(AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9])AIza[A-Za-z0-9_-]{30,}/g,
@@ -76,9 +139,8 @@ const secretPatterns = [
   /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g,
   /Bearer\s+((?=[A-Za-z._~+/=-]*\d)[A-Za-z0-9._~+/=-]{8,})/g,
-  // `NAME=value` and `NAME: value`, as environments and config files have them.
-  /[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)[A-Z0-9_]*(?:=|: )["']?([^\s"'`;$<(){}[\]]{6,})/g,
-  /(?:api[_-]?key|password|client[_-]?secret|access[_-]?token)["']?\s*[:=]\s*["']([^"'\s<$]{6,})["']/gi,
+  /Authorization["']?[ \t]*[:=][ \t]*["']?(?:Basic|Bearer|Token|ApiKey)[ \t]+([A-Za-z0-9._~+/=-]{8,})/gi,
+  /Cookie:[ \t]*([^\r\n"'=]+=[^\r\n"']+)/gi,
 ];
 
 const urlPassword = /[a-z][a-z0-9+.-]*:\/\/[^/\s:@"']*:([^@\s/"'<]+)@/gi;
@@ -88,7 +150,7 @@ const emailPattern =
 
 const idPatterns = [
   /(?<![A-Za-z0-9])(?:org|user)-[A-Za-z0-9]{20,}/g,
-  /(?:account|organi[sz]ation|org)[_-]?(?:id|uuid)["']?\s*[:=]\s*["']?([A-Za-z0-9_-]{6,})/gi,
+  /(?:account|organi[sz]ation|org)[_-]?(?:id|uuid)["']?\s*[:=]\s*["']?((?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{6,})/gi,
 ];
 
 // The system's temporary directory is different for every user.
@@ -133,10 +195,20 @@ export function createRedactor(machine: Machine) {
   }
   for (const email of machine.emails) add("EMAIL", email);
   for (const id of machine.accountIds) add("ID", id);
-  for (const [name, value] of Object.entries(machine.env)) {
-    if (secretName.test(name) && value && value.length >= 6) {
-      if (!value.startsWith("/")) add("SECRET", value);
+  /** A secret is also looked for as URLs and base64 would write it. */
+  function addSecret(secret: string) {
+    add("SECRET", secret);
+    const bytes = Buffer.from(secret);
+    for (const form of [
+      bytes.toString("base64").replace(/=+$/, ""),
+      bytes.toString("base64url"),
+      encodeURIComponent(secret.toWellFormed()),
+    ]) {
+      add("SECRET", form, {}, secret.toLowerCase());
     }
+  }
+  for (const { name, value } of environmentValues(machine.env, 6)) {
+    if (namesSecret(name) && !/^\d+$/.test(value)) addSecret(value);
   }
 
   function addMatches(label: Label, patterns: RegExp[], text: string) {
@@ -151,9 +223,16 @@ export function createRedactor(machine: Machine) {
 
   /** Learns the values in `text`, which `key` names where it is a field. */
   function detect(text: string, key?: string) {
-    if (key !== undefined && text.length >= 6 && text !== "none") {
-      if (secretKey.test(key)) add("SECRET", text);
-      if (idKey.test(key)) add("ID", text);
+    if (key !== undefined) {
+      if (
+        namesSecret(key) &&
+        isCredential({ name: key, value: text, quoted: true, variable: false })
+      ) {
+        addSecret(text);
+      }
+      if (namesId(key) && text.length >= 6 && !notAValue.test(text)) {
+        add("ID", text);
+      }
     }
     for (const pattern of temporaryPatterns) {
       for (const [path] of text.matchAll(pattern)) {
@@ -170,18 +249,34 @@ export function createRedactor(machine: Machine) {
         });
       }
     }
+    for (const [, password = ""] of text.matchAll(urlPassword)) {
+      // Too short to be told apart from other text, except where it is.
+      if (password.length >= 6) addSecret(password);
+      else {
+        add("SECRET", password, {
+          before: "(?<=://[^/\\s:@]*:)",
+          after: "(?=@)",
+        });
+      }
+    }
     // A password in a URL would otherwise read as the start of an address.
-    addMatches("SECRET", [urlPassword], text);
     addMatches(
       "EMAIL",
       [emailPattern],
       text.replace(urlPassword, (url) => " ".repeat(url.length)),
     );
-    addMatches("SECRET", secretPatterns, text);
+    for (const pattern of secretPatterns) {
+      for (const match of text.matchAll(pattern)) {
+        addSecret(match[1] ?? match[0]);
+      }
+    }
+    for (const assignment of secretAssignments(text)) {
+      if (isCredential(assignment)) addSecret(assignment.value);
+    }
     addMatches("ID", idPatterns, text);
   }
 
-  let compiled: { pattern: RegExp; values: Value[] } | undefined;
+  let compiled: ReturnType<typeof compile> | undefined;
   const placeholders = new Map<string, string>();
   const counters = new Map<Label, number>();
 
@@ -199,36 +294,59 @@ export function createRedactor(machine: Machine) {
     return placeholder;
   }
 
-  /** The stretches of `text` to replace. Call only after all of `detect`. */
-  function find(text: string, replaced: Map<string, Replaced>) {
-    if (!compiled) {
-      // Longest first, so that a value is not cut by one inside it.
-      const sorted = [...values.values()].sort((a, b) => b.length - a.length);
-      compiled = {
-        values: sorted,
-        pattern: new RegExp(
-          sorted.map(({ pattern }) => `(${pattern})`).join("|"),
-          "gi",
-        ),
-      };
+  function compile() {
+    // Longest first, so that a value is not cut by one inside it.
+    const sorted = [...values.values()].sort((a, b) => b.length - a.length);
+    const source = sorted.map(({ pattern }) => `(${pattern})`).join("|");
+    return {
+      values: sorted,
+      anywhere: new RegExp(source, "gi"),
+      atStart: new RegExp(source, "iy"),
+    };
+  }
+
+  /**
+   * The stretches of `text` to replace, counted in `replaced`. A value may
+   * also start at one of `starts`, whatever comes before it there. Call only
+   * after all of `detect`.
+   */
+  function matchAndCount(
+    text: string,
+    starts: number[],
+    replaced: Map<string, Replaced>,
+  ) {
+    compiled ??= compile();
+    const { values: sorted, anywhere, atStart } = compiled;
+    const found = Array.from(text.matchAll(anywhere), (match) => ({
+      match,
+      start: match.index,
+    }));
+    for (const start of starts) {
+      atStart.lastIndex = 0;
+      const match = atStart.exec(text.slice(start));
+      const end = start + (match?.[0].length ?? 0);
+      const overlaps = found.some(
+        (other) =>
+          start < other.start + other.match[0].length && end > other.start,
+      );
+      if (match && !overlaps) found.push({ match, start });
     }
-    const { pattern, values: sorted } = compiled;
-    return Array.from(text.matchAll(pattern), (match) => {
-      const value = sorted[match.findIndex((group, i) => i && group) - 1];
-      const placeholder = placeholderFor(value as Value);
-      const entry = replaced.get(placeholder) ?? {
-        placeholder,
-        kind: kinds[(value as Value).label],
-        count: 0,
-      };
-      entry.count++;
-      replaced.set(placeholder, entry);
-      return {
-        start: match.index,
-        end: match.index + match[0].length,
-        placeholder,
-      };
-    });
+    return found
+      .sort((a, b) => a.start - b.start)
+      .map(({ match, start }) => {
+        const value = sorted[
+          match.findIndex((group, i) => i && group) - 1
+        ] as Value;
+        const placeholder = placeholderFor(value);
+        const entry = replaced.get(placeholder) ?? {
+          placeholder,
+          kind: kinds[value.label],
+          count: 0,
+        };
+        entry.count++;
+        replaced.set(placeholder, entry);
+        return { start, end: start + match[0].length, placeholder };
+      });
   }
 
   /**
@@ -236,7 +354,13 @@ export function createRedactor(machine: Machine) {
    * spans pieces leaves its placeholder in the piece where it starts.
    */
   function replace(pieces: string[], replaced: Map<string, Replaced>) {
-    const matches = find(pieces.join(""), replaced);
+    const starts: number[] = [];
+    let length = 0;
+    for (const piece of pieces) {
+      if (length) starts.push(length);
+      length += piece.length;
+    }
+    const matches = matchAndCount(pieces.join(""), starts, replaced);
     let offset = 0;
     return pieces.map((piece) => {
       const from = offset;
