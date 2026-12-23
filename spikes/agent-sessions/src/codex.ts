@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -16,8 +15,9 @@ import {
   type CodexOptions,
   type ThreadOptions,
 } from "@openai/codex-sdk";
-import { asNode, subscriptionEnv } from "./env.ts";
+import { subscriptionEnv } from "./env.ts";
 import { packageVersion, type RunSession, SessionRefused } from "./session.ts";
+import { spawnNode } from "./spawn-node.ts";
 
 export const codexModel = "gpt-6.2-sol";
 
@@ -32,11 +32,8 @@ const codexBin = join(
   "codex.js",
 );
 
-function runCodexCli(args: string[], env: NodeJS.ProcessEnv = process.env) {
-  const result = spawnSync(process.execPath, [codexBin, ...args], {
-    env: { ...env, ...asNode },
-    encoding: "utf8",
-  });
+function runCodexCli(args: string[], env?: NodeJS.ProcessEnv) {
+  const result = spawnNode([codexBin, ...args], { env });
   if (result.error) throw result.error;
   return result;
 }

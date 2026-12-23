@@ -13,14 +13,14 @@ pnpm spike:electron codex minimal
 
 `pnpm-workspace.yaml` exempts the Claude Agent SDK packages from pnpm's minimum release age, because the version the spec names was newer than that. Remove the exemption with the spike.
 
-Each session works in a new copy of `sample-repo/` in the system's temporary directory, and replaces that scenario's recording in `raw/`, whether Node or Electron ran it; its `.meta.json` says which. **`raw/` is unredacted and never committed.**
+Each session works in a new copy of `sample-repo/` in the system's temporary directory, and replaces that scenario's recording in `raw/`. Electron's recordings are named `<scenario>.electron`, so they do not replace Node's. **`raw/` is unredacted and never committed.**
 
 ## Node and Electron
 
 On macOS, started from a terminal, both providers logged in and ran from Electron as they did from Node, with the same kinds of events. What differs:
 
 - Electron brings its own Node (24, against the repository's 26).
-- `process.execPath` is Electron's binary. The Codex runner uses it to ask the bundled CLI for its version and login, so it sets `ELECTRON_RUN_AS_NODE`. This unpackaged build ran the script without it, but a packaged app's binary would start the app instead.
+- `process.execPath` is Electron's binary. The spike uses it to check that the sample's test fails, and to ask the bundled Codex CLI for its version and login, so it sets `ELECTRON_RUN_AS_NODE`. This unpackaged build ran the CLI script without it, but a packaged app's binary would start the app instead.
 - The bundle runs from `out/main/`, so the spike finds its folder by looking upwards rather than relative to the source file.
 - The SDKs stay outside the bundle (electron-vite's default for dependencies), and found their own executables in `node_modules`. Bundling them in, and packaging, were not tried.
 

@@ -17,14 +17,18 @@ export type RecordingInfo = {
 /**
  * Starts the recording of one provider and scenario, replacing an earlier one.
  * Each event is written as it arrives, so an interrupted run keeps its events.
+ * Electron's recordings are kept apart from Node's, to be compared with them.
  */
 export function startRecording(info: RecordingInfo) {
   const dir = join(rawDir, info.provider);
   mkdirSync(dir, { recursive: true });
-  const path = join(dir, `${info.scenario}.jsonl`);
+  const name = process.versions.electron
+    ? `${info.scenario}.electron`
+    : info.scenario;
+  const path = join(dir, `${name}.jsonl`);
   writeFileSync(path, "");
   writeFileSync(
-    join(dir, `${info.scenario}.meta.json`),
+    join(dir, `${name}.meta.json`),
     `${JSON.stringify(
       {
         ...info,
