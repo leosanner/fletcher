@@ -18,15 +18,15 @@ pnpm spike:electron codex minimal
 | --- | --- |
 | `fix-bug` | Finds the bug in the sample, fixes it and runs the tests |
 | `minimal` | Runs one command |
-| `continue` | Gives a code word, then asks for it in a second run that continues the session |
+| `continue` | Gives a code word, then asks for it in a second turn that continues the session |
 | `permission` | Asks for a file outside the copy, and the request is denied |
-| `interrupt` | Stops a command that is running, checks that it wrote nothing, then continues the session |
+| `interrupt` | Stops a command that is running, then continues the session |
 | `error` | Asks for a model that does not exist |
 | `subagent` | Has a subagent read the sample |
 
 The Codex runner cannot run `continue`, `interrupt` or `error` yet, and says so. The other scenarios have not been run with Codex (#13).
 
-A recording holds one scenario, both runs of it where there are two. Each line has `receivedAt` and either `event`, in the provider's own format, or `host`: what the spike did or saw, such as a permission request, which Claude raises through a callback and not in its events, or an interrupt. The command exits with 0 when the scenario went as it expects, so `error` exits with 0 when its session fails.
+A recording holds one scenario, both turns of it where there are two. Each line has `receivedAt` and either `event`, in the provider's own format, or `host`: what the spike did or saw, such as a permission request, which Claude raises through a callback and not in its events, or an interrupt. The command exits with 0 when the scenario went as it expects: `continue` has to repeat the code word, `permission` and `interrupt` must not leave their file, and `error` has to fail because of the model. A session is also stopped after three minutes. `host` lines hold local paths too, so they are redacted like events, and are not events to count.
 
 `minimal` is one short command, for comparing Node with Electron. `spike:electron` builds `src/electron-main.ts` with electron-vite and runs the same session from that main process, with no window. It is a separate Electron app, so `packages/desktop` is unchanged; it uses the Electron binary that installing `packages/desktop` downloads.
 

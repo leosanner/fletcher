@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Scenario } from "./scenarios.ts";
+import type { FailureReason } from "./scenarios.ts";
 
 // What every provider's runner shares.
 
@@ -11,17 +11,22 @@ export type Turn = {
   resume?: string;
   model?: string;
   interruptAfterMs?: number;
+  expectsFailure?: FailureReason;
 };
 
 export type Recorder = {
   /** An event in the provider's own format. */
   event: (event: unknown) => void;
   /** Something the spike did or saw, which the provider's events do not hold. */
-  host: (entry: { type: string } & Record<string, unknown>) => void;
+  note: (entry: { type: string } & Record<string, unknown>) => void;
 };
 
 export type TurnResult = {
   succeeded: boolean;
+  /** Set when the runner recognises why the turn failed. */
+  failure?: FailureReason;
+  /** The final answer, where the runner reports it. */
+  reply?: string;
   /** What continues this session, where the runner supports it. */
   sessionId?: string;
   interrupted?: boolean;
@@ -35,6 +40,9 @@ export type RunTurn = (
   recorder: Recorder,
 ) => Promise<TurnResult>;
 
+/** The parts of a scenario that a runner has to do something for. */
+export type ScenarioPart = "followUp" | "interruptAfterMs" | "model";
+
 export type Provider = {
   model: string;
   sdkVersion: string;
@@ -42,7 +50,7 @@ export type Provider = {
   cliVersion?: string;
   run: RunTurn;
   /** Parts of a scenario the runner cannot do yet. */
-  missing?: (keyof Scenario)[];
+  unsupported?: ScenarioPart[];
 };
 
 /** The session could not use the subscription login or the model asked for. */

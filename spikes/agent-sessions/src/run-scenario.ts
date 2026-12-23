@@ -18,9 +18,9 @@ const providers = {
     sdkVersion: codexSdkVersion,
     cliVersion: codexCliVersion,
     run: runCodex,
-    missing: ["followUp", "interruptAfterMs", "model"] as Provider["missing"],
+    unsupported: ["followUp", "interruptAfterMs", "model"],
   },
-};
+} satisfies Record<string, Provider>;
 
 const isProvider = (name: string): name is keyof typeof providers =>
   Object.hasOwn(providers, name);
@@ -38,10 +38,12 @@ export async function runScenario(args: string[]): Promise<number> {
   }
   const provider: Provider = providers[providerName];
   const asked: Scenario = scenarios[scenario];
-  const missing = provider.missing?.filter((part) => asked[part] !== undefined);
-  if (missing?.length) {
+  const unsupported = provider.unsupported?.filter(
+    (part) => asked[part] !== undefined,
+  );
+  if (unsupported?.length) {
     console.error(
-      `The ${providerName} runner cannot run "${scenario}" yet: it has no ${missing.join(", ")}.`,
+      `The ${providerName} runner cannot run "${scenario}" yet: it does not support ${unsupported.join(", ")}.`,
     );
     return 2;
   }

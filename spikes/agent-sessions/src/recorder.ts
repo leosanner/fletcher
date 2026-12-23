@@ -51,6 +51,6 @@ export function startRecording(info: RecordingInfo) {
   return {
     path,
     event: (event) => append({ event }),
-    host: (host) => append({ host }),
+    note: (host) => append({ host }),
   } satisfies Recorder & { path: string };
 }
