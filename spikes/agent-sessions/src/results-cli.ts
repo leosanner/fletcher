@@ -19,7 +19,7 @@ import { buildResults } from "./results.ts";
 
 const rawDir = join(spikeDir, "raw");
 const repoDir = resolve(spikeDir, "../..");
-// Git ignores what is written here until the developer has approved it.
+// Nothing written here is committed until the developer has approved it.
 const outDir = join(repoDir, "docs/research/agent-sessions");
 // Not for publishing, so it stays with the unredacted output.
 const reviewPath = join(rawDir, "review.md");
