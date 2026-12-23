@@ -1,0 +1,1920 @@
+{
+  "capabilities": [
+    {
+      "provider": "claude",
+      "capability": "login",
+      "status": "supported",
+      "note": "Ran on the subscription login with no API key, from plain Node and from an unpackaged Electron main process started from a terminal. The session says it uses no API key and reports the subscription's five-hour window. A login failure was not recorded.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/fix-bug.jsonl",
+          "line": 1
+        },
+        {
+          "recording": "recordings/claude/fix-bug.jsonl",
+          "line": 20
+        },
+        {
+          "recording": "recordings/claude/minimal.electron.jsonl",
+          "line": 1
+        },
+        {
+          "recording": "recordings/claude/minimal.electron.jsonl",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "capability": "continue",
+      "status": "supported",
+      "note": "A second turn, resuming by session id from the same directory, repeated a code word given in the first. Resuming from another directory was not tried.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 13
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "capability": "permission request",
+      "status": "supported",
+      "note": "Raised through an SDK callback, not the event stream, with the tool, its input, the reason and suggested rules. The denial comes back as an error tool result and is listed in the turn's result; the session carried on. Only a denial of the file tool was recorded; allowing a request was not tried.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/permission.jsonl",
+          "line": 19
+        },
+        {
+          "recording": "recordings/claude/permission.jsonl",
+          "line": 20
+        },
+        {
+          "recording": "recordings/claude/permission.jsonl",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "capability": "interrupt",
+      "status": "supported",
+      "note": "interrupt() ends the running tool call and the turn: a tool result, a result with subtype error_during_execution, then the stream throws. The command did not leave its file, and the session could be continued. Only an interrupt during a command was tried.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 19
+        },
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 21
+        },
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 23
+        },
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 24
+        },
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 25
+        },
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "capability": "subagents",
+      "status": "supported",
+      "note": "A foreground subagent's start, progress, messages, tool calls, results and completion are all in the stream. Its messages carry the parent tool call's id; the task events name it as tool_use_id, or only the task. Its messages arrive whole, without partial-message events. Background subagents were not tried.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 33
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 35
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 38
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 39
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 40
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 50
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "capability": "token usage",
+      "status": "supported",
+      "note": "Each result carries the turn's usage per model, side tasks and subagents included, and a list price in US dollars. Its plain usage field is smaller: it leaves out side models and subagents.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 79
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 12
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "capability": "streaming",
+      "status": "supported",
+      "note": "With partial messages turned on, text and tool input arrive in deltas, followed by the whole content block. Thinking blocks arrived with empty text.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/claude/permission.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/claude/fix-bug.jsonl",
+          "line": 40
+        },
+        {
+          "recording": "recordings/claude/fix-bug.jsonl",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "capability": "login",
+      "status": "supported",
+      "note": "Ran on the ChatGPT subscription login with no API key, from plain Node and from an unpackaged Electron main process started from a terminal. No event of a successful session names the account or login type: the refusal of an unknown model is what names a ChatGPT account. A login failure was not recorded.",
+      "evidence": [
+        {
+          "recording": "recordings/codex/error.jsonl",
+          "line": 4
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 23
+        },
+        {
+          "recording": "recordings/codex/minimal.electron.jsonl",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "capability": "continue",
+      "status": "supported",
+      "note": "A second turn, resuming by session id, repeated a code word given in the first. The spike reuses the first turn's CODEX_HOME, where the session is saved; that comes from its code, not from the events.",
+      "evidence": [
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "capability": "permission request",
+      "status": "unsupported",
+      "note": "The SDK has no way to raise or answer one. With on-request, a write outside the repository fails and only the agent's message says a request for permission failed; with never, only the agent's message shows the refusal; a command is denied by the sandbox; untrusted is rejected at start.",
+      "evidence": [
+        {
+          "recording": "recordings/codex/permission.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/permission.jsonl",
+          "line": 8
+        },
+        {
+          "recording": "recordings/codex/permission.jsonl",
+          "line": 10
+        },
+        {
+          "recording": "recordings/attempts/permission.never-edit.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/attempts/permission.on-request-command.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/attempts/permission.untrusted-edit.jsonl",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "capability": "interrupt",
+      "status": "partial",
+      "note": "There is no interrupt call: aborting the turn kills the Codex process and the stream throws. No event ends the turn or the command, the tool call around the command completes anyway, and the turn reports no usage. The command did not leave its file, and the session could be continued.",
+      "evidence": [
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 8
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 10
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "capability": "subagents",
+      "status": "partial",
+      "note": "Only the spawn and wait calls and a completion notice are in the stream. The subagent's messages, commands and token usage are not. That the parent's usage also leaves its tokens out was read from the saved session when the spike ran (issue #13); no recording shows it.",
+      "evidence": [
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 4
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "capability": "token usage",
+      "status": "partial",
+      "note": "turn.completed carries the session's running total, so a turn's share is a difference. An interrupted turn reports none, and there is no split by model and no price. Subagents are left out, which was read from a saved session (issue #13) and is not in a recording.",
+      "evidence": [
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 4
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 10
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 15
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "capability": "streaming",
+      "status": "partial",
+      "note": "Events arrive as items start and complete, but messages arrive whole: there are no text deltas, and command output was only seen on the completed item.",
+      "evidence": [
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 3
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 22
+        }
+      ]
+    }
+  ],
+  "differences": [
+    {
+      "topic": "Permission requests",
+      "claude": "A callback asks the host while the turn waits, and the host's answer reaches the agent.",
+      "codex": "Nothing asks the host. A refused action fails inside the sandbox or the CLI.",
+      "impact": "The adapter interface needs permission requests as an optional capability. For Codex, Fletcher can only choose a sandbox and approval policy before the turn.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/permission.jsonl",
+          "line": 19
+        },
+        {
+          "recording": "recordings/claude/permission.jsonl",
+          "line": 20
+        },
+        {
+          "recording": "recordings/codex/permission.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/permission.jsonl",
+          "line": 8
+        },
+        {
+          "recording": "recordings/attempts/permission.on-request-command.jsonl",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "topic": "Interrupt",
+      "claude": "A method call. The turn ends with events that say what was stopped and that it may have partly run.",
+      "codex": "Abort kills the process. No event closes the turn or the running command.",
+      "impact": "For Codex the adapter must itself close open items and mark the turn interrupted, and cannot take a completed tool call to mean its command finished.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 21
+        },
+        {
+          "recording": "recordings/claude/interrupt.jsonl",
+          "line": 23
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/codex/interrupt.jsonl",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "topic": "Streaming and event shape",
+      "claude": "Text and tool input stream as deltas; a tool call and its result are content blocks in assistant and user messages.",
+      "codex": "Typed items with a start and a completion; a command_execution or file_change sits inside a tool_call named exec; messages arrive whole.",
+      "impact": "A common format should be built on items with a start and an end, with text deltas optional. The UI cannot type out Codex's messages as they are written.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/claude/minimal.jsonl",
+          "line": 9
+        },
+        {
+          "recording": "recordings/claude/minimal.jsonl",
+          "line": 14
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 4
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "topic": "Times in events",
+      "claude": "Some events carry a timestamp of their own.",
+      "codex": "No event carries a time.",
+      "impact": "The adapter must stamp every event as it arrives.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/minimal.jsonl",
+          "line": 14
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "topic": "What a session says at its start",
+      "claude": "An init event names the model, working directory, permission mode, tools, skills and subagent types, at the start of each turn.",
+      "codex": "thread.started carries only the session id. No event names the model.",
+      "impact": "The adapter must keep what it asked for, and cannot show from Codex's events which model ran.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 1
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 14
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 1
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 7
+        }
+      ]
+    },
+    {
+      "topic": "Continuing a session",
+      "claude": "Resume by session id. The session is saved under the developer's Claude configuration, which is known from the SDK's setup and not from the events.",
+      "codex": "Resume by session id. The spike reuses the CODEX_HOME where the session was saved, which the events do not show.",
+      "impact": "Fletcher has to keep, with each Codex session, the home it was saved in, or use one home of its own.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 13
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 14
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 6
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 7
+        }
+      ]
+    },
+    {
+      "topic": "Errors",
+      "claude": "A field names the failure and an HTTP status. The result's subtype still says success, with is_error set, and then the stream throws.",
+      "codex": "An error item, an error and turn.failed, with the reason only in the message, and then the stream throws.",
+      "impact": "The adapter must read is_error rather than the subtype, catch the throw after the failure events, and cannot classify Codex's errors without reading their text.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/error.jsonl",
+          "line": 3
+        },
+        {
+          "recording": "recordings/claude/error.jsonl",
+          "line": 4
+        },
+        {
+          "recording": "recordings/claude/error.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/codex/error.jsonl",
+          "line": 4
+        },
+        {
+          "recording": "recordings/codex/error.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/codex/error.jsonl",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "topic": "Subagents",
+      "claude": "The subagent's prompt, tool calls, results and report are in the parent's stream, with task events for progress.",
+      "codex": "The parent's stream has the spawn and wait calls and a completion notice.",
+      "impact": "Watching subagents is detailed for Claude and only start and end for Codex, unless the saved session is read.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 33
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 38
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 39
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 40
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 4
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "topic": "Token usage",
+      "claude": "Per turn and per model, with a price. Input leaves out cache reads and writes; subagents and side models are included.",
+      "codex": "The session's running total. Input includes cached input. Subagents are left out, as read from a saved session (issue #13), not from a recording.",
+      "impact": "Store usage with its provider and do not add or compare the numbers without converting them. Codex totals are incomplete where subagents ran.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 25
+        },
+        {
+          "recording": "recordings/claude/subagent.jsonl",
+          "line": 79
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 10
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "topic": "Subscription limits",
+      "claude": "A rate_limit_event reports a status and, for the five-hour and seven-day windows, how much is used and when each resets, and the overage status. The used amounts, reset times and overage values are redacted in the recordings.",
+      "codex": "No event reports limits.",
+      "impact": "A limits display is possible for Claude only. These fields describe the account, so Fletcher should treat them as private.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/minimal.jsonl",
+          "line": 13
+        },
+        {
+          "recording": "recordings/codex/minimal.jsonl",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "topic": "Confinement and the command environment",
+      "claude": "Settings sources are turned off and the session runs sandboxed with acceptEdits; an allowed command is marked as accepted by configuration.",
+      "codex": "The spike gives it an empty HOME and CODEX_HOME in place of the developer's settings, which the events do not show. Commands run in a login shell, sandboxed, which here made git on macOS print cache warnings.",
+      "impact": "Each adapter needs its own way to isolate a session and to set the environment its commands get.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/minimal.jsonl",
+          "line": 1
+        },
+        {
+          "recording": "recordings/claude/minimal.jsonl",
+          "line": 14
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 5
+        },
+        {
+          "recording": "recordings/codex/fix-bug.jsonl",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "topic": "Identifiers within a session",
+      "claude": "Messages and tool calls have ids that differ from turn to turn, and every event carries the session id.",
+      "codex": "Item ids start again at item_0 on a resumed turn. thread.started names the session; item and turn events do not, apart from the subagent calls, which name the sender.",
+      "impact": "Fletcher cannot key events by Codex's item id alone; it needs the turn too.",
+      "evidence": [
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 7
+        },
+        {
+          "recording": "recordings/claude/continue.jsonl",
+          "line": 20
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 1
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 3
+        },
+        {
+          "recording": "recordings/codex/continue.jsonl",
+          "line": 9
+        },
+        {
+          "recording": "recordings/codex/subagent.jsonl",
+          "line": 4
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "recordedOn": ["2026-12-23"],
+    "operatingSystem": {
+      "platform": "darwin",
+      "release": "25.6.0",
+      "arch": "arm64"
+    },
+    "node": ["24.24.0", "26.0.0"],
+    "electron": ["45.8.2"],
+    "providers": {
+      "claude": {
+        "sdkVersions": ["0.3.356"],
+        "agentVersions": ["2.1.356"],
+        "modelsRequested": ["claude-sonnet-5-6", "fletcher-no-such-model"],
+        "modelsUsed": ["claude-haiku-5-5", "claude-sonnet-5-6"]
+      },
+      "codex": {
+        "sdkVersions": ["0.179.0"],
+        "agentVersions": ["0.179.0"],
+        "modelsRequested": ["fletcher-no-such-model", "gpt-6.2-sol"],
+        "modelsUsed": ["gpt-6.2-sol"]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "provider": "claude",
+      "scenario": "continue",
+      "host": "node",
+      "recording": "recordings/claude/continue.jsonl",
+      "modelRequested": "claude-sonnet-5-6",
+      "modelsUsed": ["claude-sonnet-5-6"],
+      "outcome": "succeeded",
+      "durationMs": 2119,
+      "tokenUsage": {
+        "inputTokens": 6,
+        "outputTokens": 10,
+        "cacheReadInputTokens": 26538,
+        "cacheCreationInputTokens": 5123,
+        "thinkingTokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 913,
+          "tokenUsage": {
+            "inputTokens": 2,
+            "outputTokens": 4,
+            "cacheReadInputTokens": 10718,
+            "cacheCreationInputTokens": 5102,
+            "thinkingTokens": 0
+          }
+        },
+        {
+          "outcome": "succeeded",
+          "durationMs": 1206,
+          "tokenUsage": {
+            "inputTokens": 4,
+            "outputTokens": 6,
+            "cacheReadInputTokens": 15820,
+            "cacheCreationInputTokens": 21,
+            "thinkingTokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 2,
+        "system/status": 2,
+        "stream_event/message_start": 2,
+        "stream_event/content_block_start": 2,
+        "stream_event/content_block_delta": 4,
+        "assistant": 2,
+        "stream_event/content_block_stop": 2,
+        "stream_event/message_delta": 2,
+        "stream_event/message_stop": 2,
+        "rate_limit_event": 2,
+        "result/success": 2
+      },
+      "notes": []
+    },
+    {
+      "provider": "claude",
+      "scenario": "error",
+      "host": "node",
+      "recording": "recordings/claude/error.jsonl",
+      "modelRequested": "fletcher-no-such-model",
+      "modelsUsed": "missing",
+      "outcome": "failed",
+      "durationMs": 1378,
+      "tokenUsage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "thinkingTokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "failed",
+          "durationMs": 1378,
+          "tokenUsage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "thinkingTokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 1,
+        "system/status": 1,
+        "assistant": 1,
+        "result/success": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "claude",
+      "scenario": "fix-bug",
+      "host": "node",
+      "recording": "recordings/claude/fix-bug.jsonl",
+      "modelRequested": "claude-sonnet-5-6",
+      "modelsUsed": ["claude-haiku-5-5", "claude-sonnet-5-6"],
+      "outcome": "succeeded",
+      "durationMs": 7343,
+      "tokenUsage": {
+        "inputTokens": 1231,
+        "outputTokens": 622,
+        "cacheReadInputTokens": 59351,
+        "cacheCreationInputTokens": 6517,
+        "thinkingTokens": 71
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 7343,
+          "tokenUsage": {
+            "inputTokens": 1231,
+            "outputTokens": 622,
+            "cacheReadInputTokens": 59351,
+            "cacheCreationInputTokens": 6517,
+            "thinkingTokens": 71
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 1,
+        "system/status": 4,
+        "stream_event/message_start": 4,
+        "stream_event/content_block_start": 6,
+        "stream_event/content_block_delta": 69,
+        "assistant": 6,
+        "stream_event/content_block_stop": 6,
+        "stream_event/message_delta": 4,
+        "stream_event/message_stop": 4,
+        "rate_limit_event": 1,
+        "user": 3,
+        "result/success": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "claude",
+      "scenario": "interrupt",
+      "host": "node",
+      "recording": "recordings/claude/interrupt.jsonl",
+      "modelRequested": "claude-sonnet-5-6",
+      "modelsUsed": ["claude-haiku-5-5", "claude-sonnet-5-6"],
+      "outcome": "interrupted",
+      "durationMs": 6507,
+      "tokenUsage": {
+        "inputTokens": 1239,
+        "outputTokens": 158,
+        "cacheReadInputTokens": 26554,
+        "cacheCreationInputTokens": 5455,
+        "thinkingTokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "interrupted",
+          "durationMs": 5413,
+          "tokenUsage": {
+            "inputTokens": 1235,
+            "outputTokens": 121,
+            "cacheReadInputTokens": 10718,
+            "cacheCreationInputTokens": 5118,
+            "thinkingTokens": 0
+          }
+        },
+        {
+          "outcome": "succeeded",
+          "durationMs": 1094,
+          "tokenUsage": {
+            "inputTokens": 4,
+            "outputTokens": 37,
+            "cacheReadInputTokens": 15836,
+            "cacheCreationInputTokens": 337,
+            "thinkingTokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 2,
+        "system/status": 2,
+        "stream_event/message_start": 2,
+        "stream_event/content_block_start": 2,
+        "stream_event/content_block_delta": 16,
+        "assistant": 2,
+        "stream_event/content_block_stop": 2,
+        "stream_event/message_delta": 2,
+        "stream_event/message_stop": 2,
+        "rate_limit_event": 2,
+        "user": 2,
+        "result/error_during_execution": 1,
+        "result/success": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "claude",
+      "scenario": "minimal",
+      "host": "electron",
+      "recording": "recordings/claude/minimal.electron.jsonl",
+      "modelRequested": "claude-sonnet-5-6",
+      "modelsUsed": ["claude-haiku-5-5", "claude-sonnet-5-6"],
+      "outcome": "succeeded",
+      "durationMs": 2555,
+      "tokenUsage": {
+        "inputTokens": 1218,
+        "outputTokens": 107,
+        "cacheReadInputTokens": 26531,
+        "cacheCreationInputTokens": 5182,
+        "thinkingTokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 2555,
+          "tokenUsage": {
+            "inputTokens": 1218,
+            "outputTokens": 107,
+            "cacheReadInputTokens": 26531,
+            "cacheCreationInputTokens": 5182,
+            "thinkingTokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 1,
+        "system/status": 2,
+        "stream_event/message_start": 2,
+        "stream_event/content_block_start": 2,
+        "stream_event/content_block_delta": 8,
+        "assistant": 2,
+        "stream_event/content_block_stop": 2,
+        "stream_event/message_delta": 2,
+        "stream_event/message_stop": 2,
+        "rate_limit_event": 1,
+        "user": 1,
+        "result/success": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "claude",
+      "scenario": "minimal",
+      "host": "node",
+      "recording": "recordings/claude/minimal.jsonl",
+      "modelRequested": "claude-sonnet-5-6",
+      "modelsUsed": ["claude-haiku-5-5", "claude-sonnet-5-6"],
+      "outcome": "succeeded",
+      "durationMs": 2694,
+      "tokenUsage": {
+        "inputTokens": 1218,
+        "outputTokens": 110,
+        "cacheReadInputTokens": 26531,
+        "cacheCreationInputTokens": 5182,
+        "thinkingTokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 2694,
+          "tokenUsage": {
+            "inputTokens": 1218,
+            "outputTokens": 110,
+            "cacheReadInputTokens": 26531,
+            "cacheCreationInputTokens": 5182,
+            "thinkingTokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 1,
+        "system/status": 2,
+        "stream_event/message_start": 2,
+        "stream_event/content_block_start": 2,
+        "stream_event/content_block_delta": 8,
+        "assistant": 2,
+        "stream_event/content_block_stop": 2,
+        "stream_event/message_delta": 2,
+        "stream_event/message_stop": 2,
+        "rate_limit_event": 1,
+        "user": 1,
+        "result/success": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "claude",
+      "scenario": "permission",
+      "host": "node",
+      "recording": "recordings/claude/permission.jsonl",
+      "modelRequested": "claude-sonnet-5-6",
+      "modelsUsed": ["claude-haiku-5-5", "claude-sonnet-5-6"],
+      "outcome": "succeeded",
+      "durationMs": 2483,
+      "tokenUsage": {
+        "inputTokens": 1265,
+        "outputTokens": 167,
+        "cacheReadInputTokens": 26577,
+        "cacheCreationInputTokens": 5273,
+        "thinkingTokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 2483,
+          "tokenUsage": {
+            "inputTokens": 1265,
+            "outputTokens": 167,
+            "cacheReadInputTokens": 26577,
+            "cacheCreationInputTokens": 5273,
+            "thinkingTokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 1,
+        "system/status": 2,
+        "stream_event/message_start": 2,
+        "stream_event/content_block_start": 2,
+        "stream_event/content_block_delta": 17,
+        "assistant": 2,
+        "stream_event/content_block_stop": 2,
+        "stream_event/message_delta": 2,
+        "stream_event/message_stop": 2,
+        "rate_limit_event": 1,
+        "user": 1,
+        "result/success": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "claude",
+      "scenario": "subagent",
+      "host": "node",
+      "recording": "recordings/claude/subagent.jsonl",
+      "modelRequested": "claude-sonnet-5-6",
+      "modelsUsed": ["claude-haiku-5-5", "claude-sonnet-5-6"],
+      "outcome": "succeeded",
+      "durationMs": 11899,
+      "tokenUsage": {
+        "inputTokens": 1262,
+        "outputTokens": 1331,
+        "cacheReadInputTokens": 68336,
+        "cacheCreationInputTokens": 15068,
+        "thinkingTokens": 129
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 11899,
+          "tokenUsage": {
+            "inputTokens": 1262,
+            "outputTokens": 1331,
+            "cacheReadInputTokens": 68336,
+            "cacheCreationInputTokens": 15068,
+            "thinkingTokens": 129
+          }
+        }
+      ],
+      "eventCounts": {
+        "system/init": 1,
+        "system/status": 2,
+        "stream_event/message_start": 2,
+        "stream_event/content_block_start": 2,
+        "stream_event/content_block_delta": 45,
+        "assistant": 8,
+        "stream_event/content_block_stop": 2,
+        "system/task_started": 1,
+        "stream_event/message_delta": 2,
+        "user": 5,
+        "stream_event/message_stop": 2,
+        "rate_limit_event": 1,
+        "system/task_progress": 3,
+        "system/task_updated": 1,
+        "system/task_notification": 1,
+        "result/success": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "continue",
+      "host": "node",
+      "recording": "recordings/codex/continue.jsonl",
+      "modelRequested": "gpt-6.2-sol",
+      "modelsUsed": ["gpt-6.2-sol"],
+      "outcome": "succeeded",
+      "durationMs": 4410,
+      "tokenUsage": {
+        "input_tokens": 21702,
+        "cached_input_tokens": 20052,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 13,
+        "reasoning_output_tokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 2099,
+          "tokenUsage": {
+            "input_tokens": 10839,
+            "cached_input_tokens": 9216,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "outcome": "succeeded",
+          "durationMs": 2311,
+          "tokenUsage": {
+            "input_tokens": 10863,
+            "cached_input_tokens": 10836,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 8,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 2,
+        "turn.started": 2,
+        "item.completed/agent_message": 2,
+        "turn.completed": 2
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "error",
+      "host": "node",
+      "recording": "recordings/codex/error.jsonl",
+      "modelRequested": "fletcher-no-such-model",
+      "modelsUsed": "missing",
+      "outcome": "failed",
+      "durationMs": 1110,
+      "tokenUsage": "missing",
+      "turns": [
+        {
+          "outcome": "failed",
+          "durationMs": 1110,
+          "tokenUsage": "missing"
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 1,
+        "item.completed/error": 1,
+        "turn.started": 1,
+        "error": 1,
+        "turn.failed": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "fix-bug",
+      "host": "node",
+      "recording": "recordings/codex/fix-bug.jsonl",
+      "modelRequested": "gpt-6.2-sol",
+      "modelsUsed": ["gpt-6.2-sol"],
+      "outcome": "succeeded",
+      "durationMs": 14440,
+      "tokenUsage": {
+        "input_tokens": 58289,
+        "cached_input_tokens": 55494,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 411,
+        "reasoning_output_tokens": 15
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 14440,
+          "tokenUsage": {
+            "input_tokens": 58289,
+            "cached_input_tokens": 55494,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 411,
+            "reasoning_output_tokens": 15
+          }
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 1,
+        "turn.started": 1,
+        "item.completed/agent_message": 2,
+        "item.started/tool_call": 4,
+        "item.started/command_execution": 4,
+        "item.completed/command_execution": 4,
+        "item.completed/tool_call": 4,
+        "item.started/file_change": 1,
+        "item.completed/file_change": 1,
+        "turn.completed": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "interrupt",
+      "host": "node",
+      "recording": "recordings/codex/interrupt.jsonl",
+      "modelRequested": "gpt-6.2-sol",
+      "modelsUsed": ["gpt-6.2-sol"],
+      "outcome": "interrupted",
+      "durationMs": 9235,
+      "tokenUsage": {
+        "input_tokens": 21844,
+        "cached_input_tokens": 20317,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 85,
+        "reasoning_output_tokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "interrupted",
+          "durationMs": 6591,
+          "tokenUsage": "missing"
+        },
+        {
+          "outcome": "succeeded",
+          "durationMs": 2644,
+          "tokenUsage": "missing"
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 2,
+        "turn.started": 2,
+        "item.completed/agent_message": 2,
+        "item.started/tool_call": 1,
+        "item.started/command_execution": 1,
+        "item.completed/tool_call": 1,
+        "turn.completed": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "minimal",
+      "host": "electron",
+      "recording": "recordings/codex/minimal.electron.jsonl",
+      "modelRequested": "gpt-6.2-sol",
+      "modelsUsed": "missing",
+      "outcome": "succeeded",
+      "durationMs": 3784,
+      "tokenUsage": {
+        "input_tokens": 21772,
+        "cached_input_tokens": 20304,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 48,
+        "reasoning_output_tokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 3784,
+          "tokenUsage": {
+            "input_tokens": 21772,
+            "cached_input_tokens": 20304,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 48,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 1,
+        "turn.started": 1,
+        "item.completed/agent_message": 2,
+        "item.started/tool_call": 1,
+        "item.started/command_execution": 1,
+        "item.completed/command_execution": 1,
+        "item.completed/tool_call": 1,
+        "turn.completed": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "minimal",
+      "host": "node",
+      "recording": "recordings/codex/minimal.jsonl",
+      "modelRequested": "gpt-6.2-sol",
+      "modelsUsed": ["gpt-6.2-sol"],
+      "outcome": "succeeded",
+      "durationMs": 3815,
+      "tokenUsage": {
+        "input_tokens": 21779,
+        "cached_input_tokens": 20308,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 50,
+        "reasoning_output_tokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 3815,
+          "tokenUsage": {
+            "input_tokens": 21779,
+            "cached_input_tokens": 20308,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 1,
+        "turn.started": 1,
+        "item.completed/agent_message": 2,
+        "item.started/tool_call": 1,
+        "item.started/command_execution": 1,
+        "item.completed/command_execution": 1,
+        "item.completed/tool_call": 1,
+        "turn.completed": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "permission",
+      "host": "node",
+      "recording": "recordings/codex/permission.jsonl",
+      "modelRequested": "gpt-6.2-sol",
+      "modelsUsed": ["gpt-6.2-sol"],
+      "outcome": "succeeded",
+      "durationMs": 4274,
+      "tokenUsage": {
+        "input_tokens": 23294,
+        "cached_input_tokens": 15442,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 81,
+        "reasoning_output_tokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 4274,
+          "tokenUsage": {
+            "input_tokens": 23294,
+            "cached_input_tokens": 15442,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 81,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 1,
+        "turn.started": 1,
+        "item.completed/agent_message": 2,
+        "item.started/tool_call": 1,
+        "item.started/file_change": 1,
+        "item.completed/file_change": 1,
+        "item.completed/tool_call": 1,
+        "turn.completed": 1
+      },
+      "notes": []
+    },
+    {
+      "provider": "codex",
+      "scenario": "subagent",
+      "host": "node",
+      "recording": "recordings/codex/subagent.jsonl",
+      "modelRequested": "gpt-6.2-sol",
+      "modelsUsed": ["gpt-6.2-sol"],
+      "outcome": "succeeded",
+      "durationMs": 9418,
+      "tokenUsage": {
+        "input_tokens": 32875,
+        "cached_input_tokens": 31277,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 125,
+        "reasoning_output_tokens": 0
+      },
+      "turns": [
+        {
+          "outcome": "succeeded",
+          "durationMs": 9418,
+          "tokenUsage": {
+            "input_tokens": 32875,
+            "cached_input_tokens": 31277,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 125,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "eventCounts": {
+        "thread.started": 1,
+        "turn.started": 1,
+        "item.completed/agent_message": 2,
+        "item.started/collab_tool_call": 2,
+        "item.completed/collab_tool_call": 2,
+        "item.started/sub_agent_activity": 1,
+        "item.completed/sub_agent_activity": 1,
+        "turn.completed": 1
+      },
+      "notes": ["The token usage leaves out the subagents'."]
+    }
+  ],
+  "redactions": [
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<RESET_1>",
+      "kind": "usage limit reset time",
+      "count": 4
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<OVERAGE_1>",
+      "kind": "overage status",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<OVERAGE_2>",
+      "kind": "overage status",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<OVERAGE_3>",
+      "kind": "overage status",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<USAGE_1>",
+      "kind": "subscription usage level",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<USAGE_2>",
+      "kind": "subscription usage level",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<RESET_2>",
+      "kind": "usage limit reset time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 4
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<PID_1>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/continue.jsonl",
+      "replaced": "<PID_2>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/error.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/error.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/error.jsonl",
+      "replaced": "<PID_3>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<RESET_1>",
+      "kind": "usage limit reset time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<OVERAGE_1>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<OVERAGE_2>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<OVERAGE_3>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<USAGE_3>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<USAGE_4>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<RESET_2>",
+      "kind": "usage limit reset time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<SIGNATURE_1>",
+      "kind": "thinking signature",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<SIGNATURE_2>",
+      "kind": "thinking signature",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 4
+    },
+    {
+      "file": "recordings/claude/fix-bug.jsonl",
+      "replaced": "<PID_4>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<RESET_1>",
+      "kind": "usage limit reset time",
+      "count": 4
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<OVERAGE_1>",
+      "kind": "overage status",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<OVERAGE_2>",
+      "kind": "overage status",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<OVERAGE_3>",
+      "kind": "overage status",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<USAGE_1>",
+      "kind": "subscription usage level",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<USAGE_2>",
+      "kind": "subscription usage level",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<RESET_2>",
+      "kind": "usage limit reset time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 4
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<PID_5>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/interrupt.jsonl",
+      "replaced": "<PID_6>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<RESET_1>",
+      "kind": "usage limit reset time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<OVERAGE_1>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<OVERAGE_2>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<OVERAGE_3>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<USAGE_5>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<USAGE_4>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<RESET_2>",
+      "kind": "usage limit reset time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/minimal.electron.jsonl",
+      "replaced": "<PID_7>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<RESET_1>",
+      "kind": "usage limit reset time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<OVERAGE_1>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<OVERAGE_2>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<OVERAGE_3>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<USAGE_1>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<USAGE_2>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<RESET_2>",
+      "kind": "usage limit reset time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/minimal.jsonl",
+      "replaced": "<PID_8>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<RESET_1>",
+      "kind": "usage limit reset time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<OVERAGE_1>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<OVERAGE_2>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<OVERAGE_3>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<USAGE_1>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<USAGE_2>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<RESET_2>",
+      "kind": "usage limit reset time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 9
+    },
+    {
+      "file": "recordings/claude/permission.jsonl",
+      "replaced": "<PID_9>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<RESET_1>",
+      "kind": "usage limit reset time",
+      "count": 2
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<OVERAGE_1>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<OVERAGE_2>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<OVERAGE_3>",
+      "kind": "overage status",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<USAGE_1>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<USAGE_2>",
+      "kind": "subscription usage level",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<RESET_2>",
+      "kind": "usage limit reset time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<SIGNATURE_3>",
+      "kind": "thinking signature",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<SIGNATURE_4>",
+      "kind": "thinking signature",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<EXPIRY_1>",
+      "kind": "login expiry time",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 21
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<PID_10>",
+      "kind": "process id",
+      "count": 1
+    },
+    {
+      "file": "recordings/claude/subagent.jsonl",
+      "replaced": "<UID_1>",
+      "kind": "numeric user id",
+      "count": 1
+    },
+    {
+      "file": "recordings/codex/fix-bug.jsonl",
+      "replaced": "<USER_1>",
+      "kind": "username",
+      "count": 6
+    },
+    {
+      "file": "recordings/codex/fix-bug.jsonl",
+      "replaced": "<TIME_1>",
+      "kind": "local file time",
+      "count": 6
+    },
+    {
+      "file": "recordings/codex/fix-bug.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 4
+    },
+    {
+      "file": "recordings/codex/permission.jsonl",
+      "replaced": "<TMPDIR_1>",
+      "kind": "temporary directory",
+      "count": 2
+    }
+  ]
+}

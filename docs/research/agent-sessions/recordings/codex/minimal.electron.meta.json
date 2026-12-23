@@ -1,0 +1,10 @@
+{
+  "provider": "codex",
+  "scenario": "minimal",
+  "model": "gpt-6.2-sol",
+  "sdkVersion": "0.179.0",
+  "cliVersion": "0.179.0",
+  "node": "24.24.0",
+  "electron": "45.8.2",
+  "startedAt": "2026-12-23T00:18:14.245Z"
+}

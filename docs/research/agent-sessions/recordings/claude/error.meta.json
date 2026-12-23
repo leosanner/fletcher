@@ -1,0 +1,8 @@
+{
+  "provider": "claude",
+  "scenario": "error",
+  "model": "fletcher-no-such-model",
+  "sdkVersion": "0.3.356",
+  "node": "26.0.0",
+  "startedAt": "2026-12-23T00:32:05.728Z"
+}

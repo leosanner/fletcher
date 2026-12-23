@@ -1,0 +1,1 @@
+{"receivedAt":"2026-12-23T00:30:47.837Z","host":{"type":"stopped","message":"Codex did not start (Codex Exec exited with code 1: Error: approval_policy = \"untrusted\" is no longer supported; remove this setting\n)"}}

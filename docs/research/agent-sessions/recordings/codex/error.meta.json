@@ -1,0 +1,9 @@
+{
+  "provider": "codex",
+  "scenario": "error",
+  "model": "fletcher-no-such-model",
+  "sdkVersion": "0.179.0",
+  "cliVersion": "0.179.0",
+  "node": "26.0.0",
+  "startedAt": "2026-12-23T00:31:51.869Z"
+}

@@ -1,0 +1,11 @@
+{"receivedAt":"2026-12-23T00:31:12.379Z","event":{"type":"thread.started","thread_id":"01a2a04f-282f-75a1-8050-9374a63cfc48"}}
+{"receivedAt":"2026-12-23T00:31:13.307Z","event":{"type":"turn.started"}}
+{"receivedAt":"2026-12-23T00:31:14.466Z","event":{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"OK","phase":"final_answer"}}}
+{"receivedAt":"2026-12-23T00:31:14.478Z","event":{"type":"turn.completed","usage":{"input_tokens":10839,"cached_input_tokens":9216,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}}
+{"receivedAt":"2026-12-23T00:31:15.152Z","host":{"type":"saved_settings","turns":[{"model":"gpt-6.2-sol","approvalPolicy":"never"}]}}
+{"receivedAt":"2026-12-23T00:31:15.152Z","host":{"type":"continue","sessionId":"01a2a04f-282f-75a1-8050-9374a63cfc48"}}
+{"receivedAt":"2026-12-23T00:31:15.305Z","event":{"type":"thread.started","thread_id":"01a2a04f-282f-75a1-8050-9374a63cfc48"}}
+{"receivedAt":"2026-12-23T00:31:16.251Z","event":{"type":"turn.started"}}
+{"receivedAt":"2026-12-23T00:31:17.605Z","event":{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"heron-42","phase":"final_answer"}}}
+{"receivedAt":"2026-12-23T00:31:17.616Z","event":{"type":"turn.completed","usage":{"input_tokens":21702,"cached_input_tokens":20052,"cache_write_input_tokens":0,"output_tokens":13,"reasoning_output_tokens":0}}}
+{"receivedAt":"2026-12-23T00:31:18.196Z","host":{"type":"saved_settings","turns":[{"model":"gpt-6.2-sol","approvalPolicy":"never"},{"model":"gpt-6.2-sol","approvalPolicy":"never"}]}}

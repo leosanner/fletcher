@@ -1,0 +1,7 @@
+{"receivedAt":"2026-12-23T00:31:52.489Z","event":{"type":"thread.started","thread_id":"01a2a04f-c4bc-7843-8fa6-2137a5715f85"}}
+{"receivedAt":"2026-12-23T00:31:52.493Z","event":{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Model metadata for `fletcher-no-such-model` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.","severity":"warning"}}}
+{"receivedAt":"2026-12-23T00:31:52.500Z","event":{"type":"turn.started"}}
+{"receivedAt":"2026-12-23T00:31:53.403Z","event":{"type":"error","message":"The 'fletcher-no-such-model' model is not supported when using Codex with a ChatGPT account."}}
+{"receivedAt":"2026-12-23T00:31:53.408Z","event":{"type":"turn.failed","error":{"message":"The 'fletcher-no-such-model' model is not supported when using Codex with a ChatGPT account."}}}
+{"receivedAt":"2026-12-23T00:31:53.599Z","host":{"type":"stream_error","message":"Codex Exec exited with code 1: Reading prompt from stdin...\n"}}
+{"receivedAt":"2026-12-23T00:31:53.601Z","host":{"type":"saved_settings","turns":[{"model":"fletcher-no-such-model","approvalPolicy":"never"}]}}

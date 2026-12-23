@@ -1,0 +1,16 @@
+{"receivedAt":"2026-12-23T00:31:25.880Z","event":{"type":"thread.started","thread_id":"01a2a04f-5cdd-7070-b738-af7c7297a91d"}}
+{"receivedAt":"2026-12-23T00:31:26.433Z","event":{"type":"turn.started"}}
+{"receivedAt":"2026-12-23T00:31:28.396Z","event":{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll run the command and read `done.txt` once it finishes.","phase":"commentary"}}}
+{"receivedAt":"2026-12-23T00:31:29.029Z","event":{"type":"item.started","item":{"id":"item_1","type":"tool_call","tool":"exec"}}}
+{"receivedAt":"2026-12-23T00:31:29.250Z","event":{"type":"item.started","item":{"id":"item_2","type":"command_execution","command":"/bin/zsh -lc 'sleep 15 && echo finished > done.txt && cat done.txt'","aggregated_output":"","exit_code":null,"status":"in_progress"}}}
+{"receivedAt":"2026-12-23T00:31:32.252Z","host":{"type":"interrupt_sent"}}
+{"receivedAt":"2026-12-23T00:31:32.257Z","event":{"type":"item.completed","item":{"id":"item_1","type":"tool_call","tool":"exec"}}}
+{"receivedAt":"2026-12-23T00:31:32.471Z","host":{"type":"stream_error","message":"The operation was aborted"}}
+{"receivedAt":"2026-12-23T00:31:32.472Z","host":{"type":"saved_settings","turns":[{"model":"gpt-6.2-sol","approvalPolicy":"never"}]}}
+{"receivedAt":"2026-12-23T00:31:47.475Z","host":{"type":"looked_for","file":"done.txt","afterMs":15000,"exists":false}}
+{"receivedAt":"2026-12-23T00:31:47.478Z","host":{"type":"continue","sessionId":"01a2a04f-5cdd-7070-b738-af7c7297a91d"}}
+{"receivedAt":"2026-12-23T00:31:47.927Z","event":{"type":"thread.started","thread_id":"01a2a04f-5cdd-7070-b738-af7c7297a91d"}}
+{"receivedAt":"2026-12-23T00:31:48.812Z","event":{"type":"turn.started"}}
+{"receivedAt":"2026-12-23T00:31:50.553Z","event":{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I can’t confirm whether the command finished because the tool call was interrupted before it reported a result.","phase":"final_answer"}}}
+{"receivedAt":"2026-12-23T00:31:50.571Z","event":{"type":"turn.completed","usage":{"input_tokens":21844,"cached_input_tokens":20317,"cache_write_input_tokens":0,"output_tokens":85,"reasoning_output_tokens":0}}}
+{"receivedAt":"2026-12-23T00:31:51.217Z","host":{"type":"saved_settings","turns":[{"model":"gpt-6.2-sol","approvalPolicy":"never"},{"model":"gpt-6.2-sol","approvalPolicy":"never"}]}}
