@@ -184,7 +184,7 @@
       "provider": "codex",
       "capability": "login",
       "status": "supported",
-      "note": "Ran on the ChatGPT subscription login with no API key, from plain Node and from an unpackaged Electron main process started from a terminal. No event of a successful session names the account or login type: the refusal of an unknown model is what names a ChatGPT account. A login failure was not recorded.",
+      "note": "Ran on the ChatGPT subscription login with no API key, from plain Node and from an unpackaged Electron main process started from a terminal. No event of a successful session names the account or login type: the refusal of an unknown model is what names a ChatGPT account. That there was no API key, and which host ran a session, come from the spike's setup: the cited successful turns show only that they ran. A login failure was not recorded.",
       "evidence": [
         {
           "recording": "recordings/codex/error.jsonl",
@@ -632,7 +632,7 @@
     },
     {
       "topic": "Confinement and the command environment",
-      "claude": "Settings sources are turned off and the session runs sandboxed with acceptEdits; an allowed command is marked as accepted by configuration.",
+      "claude": "The session runs sandboxed with acceptEdits, and an allowed command is marked as accepted by configuration. The spike turns the settings sources off, which the events do not show.",
       "codex": "The spike gives it an empty HOME and CODEX_HOME in place of the developer's settings, which the events do not show. Commands run in a login shell, sandboxed, which here made git on macOS print cache warnings.",
       "impact": "Each adapter needs its own way to isolate a session and to set the environment its commands get.",
       "evidence": [
