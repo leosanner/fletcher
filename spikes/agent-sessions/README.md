@@ -8,6 +8,7 @@ pnpm spike codex fix-bug
 pnpm spike claude continue
 pnpm spike:electron claude minimal
 pnpm spike:electron codex minimal
+pnpm spike:results
 ```
 
 ## Scenarios
@@ -33,6 +34,19 @@ A recording holds one scenario, both turns of it where there are two. Each line 
 `pnpm-workspace.yaml` exempts the Claude Agent SDK packages from pnpm's minimum release age, because the version the spec names was newer than that. Remove the exemption with the spike.
 
 Each session works in a new copy of `sample-repo/` in the system's temporary directory, and replaces that scenario's recording in `raw/`. Electron's recordings are named `<scenario>.electron`, so they do not replace Node's. **`raw/` is unredacted and never committed.**
+
+## Results
+
+`pnpm spike:results` turns everything in `raw/`, side attempts included, into redacted recordings and `report.json` in `docs/research/agent-sessions/`, where git ignores both until they are approved. It runs no session. The list of what to check before approving is printed and saved as `raw/review.md`. Each run replaces the earlier results, including anything added to `report.json` by hand.
+
+Replaced are the home and repository paths, temporary directories, the username, machine name, personal names, email addresses, account and organisation identifiers, and secrets. A value keeps one placeholder everywhere, also when a provider streams it in pieces. Names and accounts come from git's config and `~/.claude.json`; secrets are found by their format, their field or variable name, and the environment the command runs in. None of this is proof that nothing is left: read the recordings.
+
+In the report:
+
+- `tokenUsage` keeps each provider's own names, which do not count the same things: Codex's input includes what was cached, Claude's does not. Claude's covers side models and subagents; Codex's leaves subagents out.
+- A Codex turn's usage is the running total less the earlier one. Where an earlier turn reported none, as after an interrupt, the turn's own usage is `missing`, and the session's is the last total.
+- `durationMs` runs from a turn's first event to its end, by arrival time.
+- `outcome` says how the session ended, not whether the scenario went as expected: an `error` scenario that works ends `failed`.
 
 ## What differs with Codex
 

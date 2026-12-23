@@ -1,0 +1,549 @@
+import { describe, expect, it } from "vitest";
+import { buildResults, type Machine } from "./results.ts";
+
+// Everything here is made up.
+const machine: Machine = {
+  homeDir: "/Users/ada",
+  repoDir: "/Users/ada/code/fletcher",
+  username: "ada",
+  hostname: "adas-laptop.local",
+  names: ["Ada Lovelace"],
+  emails: ["ada@example.org"],
+  accountIds: [],
+  env: {},
+  os: { platform: "darwin", release: "25.0.0", arch: "arm64" },
+};
+
+const at = (seconds: number) =>
+  new Date(Date.UTC(2030, 0, 1, 0, 0, seconds)).toISOString();
+
+const event = (seconds: number, event: unknown) => ({
+  receivedAt: at(seconds),
+  event,
+});
+
+const recording = (path: string, ...lines: unknown[]) => ({
+  path,
+  content: lines.map((line) => `${JSON.stringify(line)}\n`).join(""),
+});
+
+function redact(...lines: unknown[]) {
+  const results = buildResults(
+    [recording("claude/fix-bug.jsonl", ...lines)],
+    machine,
+  );
+  const [output] = results.recordings;
+  return {
+    ...results,
+    text: output?.content ?? "",
+    lines: (output?.content ?? "")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line)),
+  };
+}
+
+describe("redaction", () => {
+  it("replaces paths in nested fields and command output, and nothing else", () => {
+    const { lines } = redact(
+      event(0, {
+        type: "user",
+        n: 1.5,
+        none: null,
+        nested: [{ cwd: "/Users/ada/code/fletcher/spikes" }],
+        output: "-rw-r--r-- ada staff /Users/ada/.zshrc adapter",
+      }),
+      { receivedAt: at(1), host: { type: "looked_for", file: "/Users/ada/x" } },
+    );
+    expect(lines).toEqual([
+      event(0, {
+        type: "user",
+        n: 1.5,
+        none: null,
+        nested: [{ cwd: "<REPO>/spikes" }],
+        output: "-rw-r--r-- <USER_1> staff <HOME>/.zshrc adapter",
+      }),
+      { receivedAt: at(1), host: { type: "looked_for", file: "<HOME>/x" } },
+    ]);
+  });
+
+  it("replaces temporary folders, mangled paths and other users' homes", () => {
+    const { lines } = redact(
+      event(0, {
+        type: "system",
+        a: "/private/var/folders/ab/cd_ef123/T/sample-1/src",
+        b: "/var/folders/ab/cd_ef123/T/sample-1",
+        c: "/x/projects/-private-var-folders-ab-cd-ef123-T-sample-1/a.json",
+        d: "/x/projects/-Users-ada-code-fletcher/a.json",
+        e: "/Users/grace/notes",
+      }),
+    );
+    expect(lines[0].event).toEqual({
+      type: "system",
+      a: "<TMPDIR_1>/sample-1/src",
+      b: "<TMPDIR_1>/sample-1",
+      c: "/x/projects/-<TMPDIR_1>-sample-1/a.json",
+      d: "/x/projects/-<REPO>/a.json",
+      e: "/Users/<USER_1>/notes",
+    });
+  });
+
+  it("replaces another user's name in their path only", () => {
+    const { lines } = redact(event(0, { type: "user", cwd: "/home/user/a" }));
+    expect(lines[0].event).toEqual({
+      type: "user",
+      cwd: "/home/<USER_1>/a",
+    });
+  });
+
+  it("gives the same value the same placeholder across recordings", () => {
+    const { recordings } = buildResults(
+      [
+        recording(
+          "claude/a.jsonl",
+          event(0, { type: "x", t: "bob@corp.test and eve@corp.test" }),
+        ),
+        recording(
+          "codex/b.jsonl",
+          event(0, {
+            type: "x",
+            t: "eve@corp.test, Bob@corp.test, Ada Lovelace",
+          }),
+        ),
+      ],
+      machine,
+    );
+    expect(recordings.map((r) => JSON.parse(r.content).event.t)).toEqual([
+      "<EMAIL_1> and <EMAIL_2>",
+      "<EMAIL_2>, <EMAIL_1>, <NAME_1>",
+    ]);
+  });
+
+  it("replaces account and organisation identifiers wherever they reappear", () => {
+    const { lines } = redact(
+      event(0, {
+        type: "x",
+        output: "using acct-made-up-1 and org-AbCdEfGhIjKlMnOpQrStUvWx",
+      }),
+      event(1, {
+        type: "x",
+        account_id: "acct-made-up-1",
+        organizationUuid: "11111111-2222-3333-4444-555555555555",
+        session_id: "99999999-2222-3333-4444-555555555555",
+      }),
+    );
+    expect(lines[0].event.output).toBe("using <ID_1> and <ID_2>");
+    expect(lines[1].event).toEqual({
+      type: "x",
+      account_id: "<ID_1>",
+      organizationUuid: "<ID_3>",
+      session_id: "99999999-2222-3333-4444-555555555555",
+    });
+  });
+
+  const secrets = {
+    anthropic: `sk-ant-api03-${"a1B2".repeat(8)}`,
+    github: `ghp_${"c3D4".repeat(9)}`,
+    jwt: `eyJ${"hbGc".repeat(4)}.eyJ${"zdWI".repeat(4)}.${"SflK".repeat(5)}`,
+    exported: "plain-made-up-value",
+    env: "from-the-environment-123",
+    database: "hunter2hunter2",
+    header: "abcdef123456abcdef",
+    keyed: "keyed-made-up-value",
+  };
+
+  it("removes secrets from command output, fields and the environment", () => {
+    const results = buildResults(
+      [
+        recording(
+          "claude/fix-bug.jsonl",
+          event(0, {
+            type: "user",
+            stdout: [
+              secrets.anthropic,
+              secrets.github,
+              secrets.jwt,
+              `export STRIPE_SECRET_KEY="${secrets.exported}"`,
+              `postgres://app:${secrets.database}@db.test/x`,
+              `Authorization: Bearer ${secrets.header}`,
+              secrets.env,
+            ].join("\n"),
+            config: { apiKey: secrets.keyed, apiKeySource: "none" },
+            usage: { total_tokens: 12 },
+          }),
+          event(1, { type: "x", again: secrets.exported }),
+        ),
+      ],
+      { ...machine, env: { SOME_API_TOKEN: secrets.env } },
+    );
+    const everything = JSON.stringify(results);
+    for (const secret of Object.values(secrets)) {
+      expect(everything).not.toContain(secret);
+    }
+    const [first, second] = (results.recordings[0]?.content ?? "")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(first?.event.stdout).toContain('export STRIPE_SECRET_KEY="<SECRET_');
+    expect(first?.event.stdout).toContain("postgres://app:<SECRET_");
+    expect(first?.event.config).toMatchObject({ apiKeySource: "none" });
+    expect(first?.event.usage).toEqual({ total_tokens: 12 });
+    expect(second?.event.again).toMatch(/^<SECRET_\d+>$/);
+  });
+
+  it("finds a value split across streamed pieces", () => {
+    const delta = (seconds: number, text: string) =>
+      event(seconds, {
+        type: "stream_event",
+        api_message_id: "m1",
+        parent_tool_use_id: null,
+        event: {
+          type: "content_block_delta",
+          index: 0,
+          delta: { type: "text_delta", text },
+        },
+      });
+    const { lines, text } = redact(
+      delta(0, "See /Us"),
+      delta(1, "ers/a"),
+      delta(2, "da/notes and bo"),
+      delta(3, "b@corp.test."),
+    );
+    expect(lines.map((line) => line.event.event.delta.text)).toEqual([
+      "See <HOME>",
+      "",
+      "/notes and <EMAIL_1>",
+      ".",
+    ]);
+    expect(text).not.toContain("corp.test");
+  });
+});
+
+const meta = (path: string, fields: Record<string, string>) => ({
+  path,
+  content: JSON.stringify({
+    provider: "claude",
+    scenario: "fix-bug",
+    model: "model-a",
+    sdkVersion: "1.0.0",
+    node: "26.0.0",
+    startedAt: at(0),
+    ...fields,
+  }),
+});
+
+const host = (seconds: number, host: Record<string, unknown>) => ({
+  receivedAt: at(seconds),
+  host,
+});
+
+const modelUsage = (inputTokens: number, outputTokens: number) => ({
+  inputTokens,
+  outputTokens,
+  cacheReadInputTokens: 100,
+  cacheCreationInputTokens: 10,
+  thinkingTokens: 1,
+});
+
+const init = (seconds: number) =>
+  event(seconds, {
+    type: "system",
+    subtype: "init",
+    claude_code_version: "9.9.9",
+  });
+
+const claudeResult = (seconds: number, fields: Record<string, unknown>) =>
+  event(seconds, {
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    ...fields,
+  });
+
+const codexCompleted = (seconds: number, input: number, output: number) =>
+  event(seconds, {
+    type: "turn.completed",
+    usage: { input_tokens: input, output_tokens: output },
+  });
+
+const turnStarted = (seconds: number) =>
+  event(seconds, { type: "turn.started" });
+
+function report(...files: { path: string; content: string }[]) {
+  return buildResults(files, machine).report;
+}
+
+describe("report", () => {
+  it("counts events by type and leaves out what the spike noted", () => {
+    const [scenario] = report(
+      meta("claude/fix-bug.meta.json", {}),
+      recording(
+        "claude/fix-bug.jsonl",
+        init(1),
+        event(2, { type: "stream_event", event: { type: "message_start" } }),
+        event(3, { type: "stream_event", event: { type: "message_start" } }),
+        event(4, { type: "item.completed", item: { type: "reasoning" } }),
+        claudeResult(5, {}),
+        host(30, { type: "looked_for", file: "a", exists: false }),
+      ),
+    ).scenarios;
+    expect(scenario).toMatchObject({
+      provider: "claude",
+      scenario: "fix-bug",
+      host: "node",
+      recording: "recordings/claude/fix-bug.jsonl",
+      outcome: "succeeded",
+      durationMs: 4000,
+      eventCounts: {
+        "system/init": 1,
+        "stream_event/message_start": 2,
+        "item.completed/reasoning": 1,
+        "result/success": 1,
+      },
+    });
+  });
+
+  it("adds up Claude's usage over every model and turn", () => {
+    const [scenario] = report(
+      meta("claude/continue.meta.json", { scenario: "continue" }),
+      recording(
+        "claude/continue.jsonl",
+        init(0),
+        claudeResult(2, {
+          model_usage_since_last_result: {
+            "model-a": modelUsage(1, 2),
+            "model-b": modelUsage(3, 4),
+          },
+          // The session's running total, which is not the turn's own.
+          modelUsage: { "model-a": modelUsage(1000, 1000) },
+        }),
+        host(10, { type: "continue" }),
+        init(20),
+        claudeResult(23, {
+          model_usage_since_last_result: { "model-a": modelUsage(5, 6) },
+        }),
+      ),
+    ).scenarios;
+    expect(scenario?.durationMs).toBe(5000);
+    expect(scenario?.turns.map((turn) => turn.tokenUsage)).toMatchObject([
+      { inputTokens: 4, outputTokens: 6, cacheReadInputTokens: 200 },
+      { inputTokens: 5, outputTokens: 6, cacheReadInputTokens: 100 },
+    ]);
+    expect(scenario?.tokenUsage).toEqual({
+      inputTokens: 9,
+      outputTokens: 12,
+      cacheReadInputTokens: 300,
+      cacheCreationInputTokens: 30,
+      thinkingTokens: 3,
+    });
+    expect(scenario?.modelsUsed).toEqual(["model-a", "model-b"]);
+  });
+
+  it("takes each Codex turn out of the session's running total", () => {
+    const [scenario] = report(
+      meta("codex/continue.meta.json", { provider: "codex" }),
+      recording(
+        "codex/continue.jsonl",
+        turnStarted(0),
+        codexCompleted(1, 100, 5),
+        host(2, { type: "continue" }),
+        turnStarted(3),
+        codexCompleted(4, 250, 12),
+      ),
+    ).scenarios;
+    expect(scenario?.turns.map((turn) => turn.tokenUsage)).toEqual([
+      { input_tokens: 100, output_tokens: 5 },
+      { input_tokens: 150, output_tokens: 7 },
+    ]);
+    expect(scenario?.tokenUsage).toEqual({
+      input_tokens: 250,
+      output_tokens: 12,
+    });
+  });
+
+  it("reports usage that was not supplied as missing", () => {
+    const [scenario] = report(
+      meta("codex/interrupt.meta.json", { provider: "codex" }),
+      recording(
+        "codex/interrupt.jsonl",
+        turnStarted(0),
+        host(1, { type: "interrupt_sent" }),
+        host(2, { type: "stream_error", message: "aborted" }),
+        host(17, { type: "looked_for", file: "a", exists: false }),
+        host(18, { type: "continue" }),
+        turnStarted(19),
+        codexCompleted(20, 300, 9),
+      ),
+    ).scenarios;
+    expect(scenario?.outcome).toBe("interrupted");
+    expect(scenario?.turns).toEqual([
+      { outcome: "interrupted", durationMs: 2000, tokenUsage: "missing" },
+      // The total may hold the aborted turn's tokens, so it is not this one's.
+      { outcome: "succeeded", durationMs: 1000, tokenUsage: "missing" },
+    ]);
+    expect(scenario?.tokenUsage).toEqual({
+      input_tokens: 300,
+      output_tokens: 9,
+    });
+  });
+
+  it("tells how each session ended", () => {
+    const outcomes = report(
+      meta("claude/error.meta.json", { scenario: "error" }),
+      recording("claude/error.jsonl", claudeResult(0, { is_error: true })),
+      meta("claude/interrupt.meta.json", { scenario: "interrupt" }),
+      recording(
+        "claude/interrupt.jsonl",
+        host(0, { type: "interrupt_sent" }),
+        claudeResult(1, { subtype: "error_during_execution", is_error: true }),
+      ),
+      meta("codex/error.meta.json", { provider: "codex", scenario: "error" }),
+      recording("codex/error.jsonl", event(0, { type: "turn.failed" })),
+      meta("codex/minimal.meta.json", { provider: "codex" }),
+      recording("codex/minimal.jsonl", host(0, { type: "stopped" })),
+      meta("codex/subagent.meta.json", { provider: "codex" }),
+      recording("codex/subagent.jsonl", turnStarted(0)),
+    ).scenarios.map((scenario) => [scenario.outcome, scenario.durationMs]);
+    expect(outcomes).toEqual([
+      ["failed", 0],
+      ["interrupted", 1000],
+      ["failed", 0],
+      ["stopped", "missing"],
+      ["unfinished", 0],
+    ]);
+  });
+
+  it("says that Codex's usage leaves out its subagents", () => {
+    const [scenario] = report(
+      meta("codex/subagent.meta.json", { provider: "codex" }),
+      recording(
+        "codex/subagent.jsonl",
+        event(0, {
+          type: "item.completed",
+          item: { type: "sub_agent_activity" },
+        }),
+        codexCompleted(1, 1, 1),
+      ),
+    ).scenarios;
+    expect(scenario?.notes).toEqual([
+      "The token usage leaves out the subagents'.",
+    ]);
+  });
+
+  it("describes the environment, keeping Electron's recordings apart", () => {
+    const results = report(
+      meta("claude/minimal.meta.json", {}),
+      recording("claude/minimal.jsonl", init(0), claudeResult(1, {})),
+      meta("claude/minimal.electron.meta.json", { electron: "45.0.0" }),
+      recording("claude/minimal.electron.jsonl", init(0)),
+      meta("codex/minimal.meta.json", {
+        provider: "codex",
+        model: "model-c",
+        sdkVersion: "2.0.0",
+        cliVersion: "2.0.1",
+      }),
+      recording(
+        "codex/minimal.jsonl",
+        codexCompleted(0, 1, 1),
+        host(1, {
+          type: "saved_settings",
+          turns: [{ model: "model-c", approvalPolicy: "never" }],
+        }),
+      ),
+    );
+    expect(results.environment).toEqual({
+      recordedOn: ["2030-01-01"],
+      operatingSystem: machine.os,
+      node: ["26.0.0"],
+      electron: ["45.0.0"],
+      providers: {
+        claude: {
+          sdkVersions: ["1.0.0"],
+          agentVersions: ["9.9.9"],
+          modelsRequested: ["model-a"],
+          modelsUsed: "missing",
+        },
+        codex: {
+          sdkVersions: ["2.0.0"],
+          agentVersions: ["2.0.1"],
+          modelsRequested: ["model-c"],
+          modelsUsed: ["model-c"],
+        },
+      },
+    });
+    expect(results.scenarios.map((s) => [s.scenario, s.host])).toEqual([
+      ["minimal", "electron"],
+      ["minimal", "node"],
+      ["minimal", "node"],
+    ]);
+  });
+
+  it("lists what was replaced in each file, without the values", () => {
+    const results = report(
+      recording(
+        "attempts/permission.jsonl",
+        event(0, { type: "x", a: "bob@corp.test", b: "bob@corp.test" }),
+      ),
+    );
+    expect(results.scenarios).toEqual([]);
+    expect(results.redactions).toEqual([
+      {
+        file: "recordings/attempts/permission.jsonl",
+        replaced: "<EMAIL_1>",
+        kind: "email address",
+        count: 2,
+      },
+    ]);
+  });
+});
+
+describe("review list", () => {
+  const opaque = "Zx9Qm4Lp7Rt2Vw8Ks3Nd6Hb1Jc5Gf0Ty2Ue8";
+
+  it("gives every recording, what was replaced and what to look at", () => {
+    const { review } = buildResults(
+      [
+        recording(
+          "claude/fix-bug.jsonl",
+          event(0, { type: "x", a: "bob@corp.test bob@corp.test" }),
+          event(1, {
+            type: "x",
+            session_id: "4b0c9f3e-1a2b-4c3d-8e9f-0123456789ab",
+            stdout: `blob ${opaque}\nexport WORK_CLIENT=initech-secretive\nat /Users/ada/diary/entry.md from 10.1.2.3\nLovelace`,
+          }),
+          event(2, { type: "x", text: "profile said initrode-project" }),
+        ),
+        recording("codex/quiet.jsonl", event(0, { type: "x" })),
+      ],
+      { ...machine, env: { WORK_PROJECT: "initrode-project" } },
+    );
+    expect(review).toContain("recordings/claude/fix-bug.jsonl");
+    expect(review).toContain("<EMAIL_1> (email address) x2");
+    expect(review).toContain("recordings/codex/quiet.jsonl");
+    expect(review).toContain("Nothing was replaced.");
+    expect(review).toMatch(
+      /line 2: long opaque string: Zx9Q… \(36 characters\)/,
+    );
+    expect(review).toMatch(/line 2: environment variable set: WORK_CLIENT/);
+    expect(review).toMatch(/line 2: IP address: 10\.1\.2\.3/);
+    expect(review).toMatch(/line 2: path in the home directory: <HOME>\/diary/);
+    expect(review).toMatch(/line 2: part of a personal name: Love/);
+    expect(review).toMatch(
+      /line 3: value of the environment variable WORK_PROJECT/,
+    );
+    expect(review).not.toContain(opaque);
+    expect(review).not.toContain("initrode-project");
+    expect(review).not.toContain("initech-secretive");
+    expect(review).not.toContain("4b0c9f3e");
+  });
+
+  it("never prints a secret, replaced or not", () => {
+    const secret = `ghp_${"c3D4".repeat(9)}`;
+    const { review } = buildResults(
+      [recording("claude/a.jsonl", event(0, { type: "x", t: secret }))],
+      machine,
+    );
+    expect(review).toContain("<SECRET_1> (secret) x1");
+    expect(review).not.toContain(secret);
+  });
+});

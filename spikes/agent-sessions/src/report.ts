@@ -1,0 +1,350 @@
+import { z } from "zod";
+import { type Fields, fields, isObject } from "./json.ts";
+
+// The parts of the report that are computed from the recordings. Data a
+// provider does not supply is "missing": nothing is estimated.
+
+const missing = z.literal("missing");
+const orMissing = <T extends z.ZodType>(schema: T) =>
+  z.union([schema, missing]);
+
+const count = z.number().int().nonnegative();
+/** Under the provider's own names, which do not count the same things. */
+const tokenUsage = z.record(z.string(), count);
+const outcome = z.enum([
+  "succeeded",
+  "failed",
+  "interrupted",
+  "stopped",
+  "unfinished",
+]);
+const providerName = z.enum(["claude", "codex"]);
+
+const environmentOfProvider = z.strictObject({
+  sdkVersions: z.array(z.string()),
+  agentVersions: orMissing(z.array(z.string())),
+  modelsRequested: z.array(z.string()),
+  modelsUsed: orMissing(z.array(z.string())),
+});
+
+export const reportSchema = z.strictObject({
+  environment: z.strictObject({
+    recordedOn: z.array(z.iso.date()),
+    operatingSystem: z.strictObject({
+      platform: z.string(),
+      release: z.string(),
+      arch: z.string(),
+    }),
+    node: z.array(z.string()),
+    electron: z.array(z.string()),
+    providers: z.partialRecord(providerName, environmentOfProvider),
+  }),
+  scenarios: z.array(
+    z.strictObject({
+      provider: providerName,
+      scenario: z.string(),
+      host: z.enum(["node", "electron"]),
+      recording: z.string(),
+      modelRequested: orMissing(z.string()),
+      modelsUsed: orMissing(z.array(z.string())),
+      /** The first turn that did not succeed, or success. */
+      outcome,
+      /** From each turn's first event to its end, without the time between. */
+      durationMs: orMissing(count),
+      tokenUsage: orMissing(tokenUsage),
+      turns: z.array(
+        z.strictObject({
+          outcome,
+          durationMs: orMissing(count),
+          tokenUsage: orMissing(tokenUsage),
+        }),
+      ),
+      eventCounts: z.record(z.string(), count),
+      notes: z.array(z.string()),
+    }),
+  ),
+  redactions: z.array(
+    z.strictObject({
+      file: z.string(),
+      replaced: z.string(),
+      kind: z.string(),
+      count,
+    }),
+  ),
+});
+
+export type Report = z.infer<typeof reportSchema>;
+type Scenario = Report["scenarios"][number];
+type Usage = z.infer<typeof tokenUsage>;
+type Provider = z.infer<typeof providerName>;
+
+export type Recorded = {
+  /** Relative to the raw folder, such as `claude/fix-bug.jsonl`. */
+  path: string;
+  lines: unknown[];
+};
+
+const unique = (values: unknown[]) =>
+  [...new Set(values.filter((v): v is string => typeof v === "string"))].sort();
+
+const orNone = (values: string[]) => (values.length ? values : "missing");
+
+function sum(usages: (Usage | "missing")[]): Usage | "missing" {
+  const total: Usage = {};
+  for (const usage of usages) {
+    if (usage === "missing") return "missing";
+    for (const [name, value] of Object.entries(usage)) {
+      total[name] = (total[name] ?? 0) + value;
+    }
+  }
+  return usages.length ? total : "missing";
+}
+
+const eventsOf = (lines: Fields[]) =>
+  lines
+    .filter((line) => isObject(line.event))
+    .map((line) => fields(line.event));
+const notesOf = (lines: Fields[], type: string) =>
+  lines.map((line) => fields(line.host)).filter((host) => host.type === type);
+
+function eventType(event: Fields) {
+  return [
+    event.type,
+    event.subtype,
+    fields(event.item).type,
+    fields(event.event).type,
+  ]
+    .filter((part) => typeof part === "string")
+    .join("/");
+}
+
+/** The lines of each turn: the spike notes where it continued a session. */
+function turnsOf(lines: Fields[]) {
+  const turns: Fields[][] = [[]];
+  for (const line of lines) {
+    if (fields(line.host).type === "continue") turns.push([]);
+    else turns.at(-1)?.push(line);
+  }
+  return turns;
+}
+
+// What the spike looked at afterwards is not part of the turn.
+const afterTheTurn = ["looked_for", "saved_settings"];
+
+function duration(turn: Fields[]): number | "missing" {
+  const lines = turn.filter(
+    (line) => !afterTheTurn.includes(fields(line.host).type as string),
+  );
+  if (!lines.some((line) => line.event)) return "missing";
+  const time = (line?: Fields) => Date.parse(line?.receivedAt as string);
+  return time(lines.at(-1)) - time(lines[0]);
+}
+
+function turnOutcome(turn: Fields[]): Scenario["outcome"] {
+  const events = eventsOf(turn);
+  const result = events.findLast((event) => event.type === "result");
+  const codexEnd = events.findLast(
+    (event) => event.type === "turn.completed" || event.type === "turn.failed",
+  );
+  const succeeded = result
+    ? result.subtype === "success" && !result.is_error
+    : codexEnd?.type === "turn.completed";
+  if (succeeded) return "succeeded";
+  if (notesOf(turn, "interrupt_sent").length) return "interrupted";
+  if (notesOf(turn, "stopped").length || notesOf(turn, "timeout").length) {
+    return "stopped";
+  }
+  return result || codexEnd ? "failed" : "unfinished";
+}
+
+const claudeTokens = [
+  "inputTokens",
+  "outputTokens",
+  "cacheReadInputTokens",
+  "cacheCreationInputTokens",
+  "thinkingTokens",
+];
+
+// Per result and per model, side tasks and subagents included. `modelUsage`
+// is the whole session's so far, and `usage` leaves subagents out.
+const claudeModelUsage = (event: Fields) => event.model_usage_since_last_result;
+
+function claudeUsage(turn: Fields[]): Usage | "missing" {
+  const results = eventsOf(turn).filter((event) => event.type === "result");
+  if (!results.length || !results.every((r) => isObject(claudeModelUsage(r)))) {
+    return "missing";
+  }
+  const models = results.flatMap((r) =>
+    Object.values(fields(claudeModelUsage(r))).map(fields),
+  );
+  return Object.fromEntries(
+    claudeTokens.map((name) => [
+      name,
+      models.reduce((total, model) => total + Number(model[name] ?? 0), 0),
+    ]),
+  );
+}
+
+/** The session's total so far, as Codex reports it at the end of a turn. */
+function codexRunningTotal(turn: Fields[]): Usage | "missing" {
+  const completed = eventsOf(turn).findLast(
+    (event) => event.type === "turn.completed",
+  );
+  const usage = tokenUsage.safeParse(completed?.usage);
+  return usage.success ? usage.data : "missing";
+}
+
+function usageOf(provider: Provider, turns: Fields[][]) {
+  if (provider === "claude") {
+    const each = turns.map(claudeUsage);
+    return { each, total: sum(each) };
+  }
+  const totals = turns.map(codexRunningTotal);
+  const each = totals.map((total, index) => {
+    const before = totals.slice(0, index);
+    // Without every earlier total, this turn's share cannot be told apart.
+    if (total === "missing" || before.includes("missing")) return "missing";
+    const previous = (before.at(-1) ?? {}) as Usage;
+    return Object.fromEntries(
+      Object.entries(total).map(([name, value]) => [
+        name,
+        value - (previous[name] ?? 0),
+      ]),
+    );
+  });
+  return { each, total: totals.at(-1) ?? "missing" };
+}
+
+function modelsUsed(provider: Provider, lines: Fields[]) {
+  const events = eventsOf(lines);
+  if (provider === "claude") {
+    return unique(
+      events.flatMap((event) => Object.keys(fields(claudeModelUsage(event)))),
+    );
+  }
+  // Codex's events name no model; its saved session does. A turn that did not
+  // complete does not show that the model ran.
+  if (!events.some((event) => event.type === "turn.completed")) return [];
+  return unique(
+    notesOf(lines, "saved_settings").flatMap((note) =>
+      Array.isArray(note.turns)
+        ? note.turns.map((turn) => fields(turn).model)
+        : [],
+    ),
+  );
+}
+
+function notes(provider: Provider, lines: Fields[]) {
+  const usedSubagent = eventsOf(lines).some(
+    (event) => fields(event.item).type === "sub_agent_activity",
+  );
+  return provider === "codex" && usedSubagent
+    ? ["The token usage leaves out the subagents'."]
+    : [];
+}
+
+const recordingPath = /^(claude|codex)\/(.+?)(\.electron)?\.jsonl$/;
+
+function scenario(
+  { path, lines }: Recorded,
+  meta: Fields,
+): Scenario | undefined {
+  const match = recordingPath.exec(path);
+  if (!match) return;
+  const provider = match[1] as Provider;
+  const recorded = lines.map(fields);
+  const turns = turnsOf(recorded);
+  const usage = usageOf(provider, turns);
+  const summaries = turns.map((turn, index) => ({
+    outcome: turnOutcome(turn),
+    durationMs: duration(turn),
+    tokenUsage: usage.each[index] ?? "missing",
+  }));
+  const durations = summaries.map((turn) => turn.durationMs);
+
+  const eventCounts: Record<string, number> = {};
+  for (const event of eventsOf(recorded)) {
+    const type = eventType(event);
+    eventCounts[type] = (eventCounts[type] ?? 0) + 1;
+  }
+
+  return {
+    provider,
+    scenario: match[2] as string,
+    host: match[3] ? "electron" : "node",
+    recording: `recordings/${path}`,
+    modelRequested:
+      typeof meta.model === "string" ? meta.model : ("missing" as const),
+    modelsUsed: orNone(modelsUsed(provider, recorded)),
+    outcome:
+      summaries.find((turn) => turn.outcome !== "succeeded")?.outcome ??
+      "succeeded",
+    durationMs: durations.every((ms) => typeof ms === "number")
+      ? durations.reduce((total, ms) => total + ms, 0)
+      : "missing",
+    tokenUsage: usage.total,
+    turns: summaries,
+    eventCounts,
+    notes: notes(provider, recorded),
+  };
+}
+
+export function buildReport(
+  recorded: Recorded[],
+  operatingSystem: Report["environment"]["operatingSystem"],
+  redactions: Report["redactions"],
+): Report {
+  const metas = new Map(
+    recorded
+      .filter(({ path }) => path.endsWith(".meta.json"))
+      .map(({ path, lines }) => [
+        path.replace(/\.meta\.json$/, ".jsonl"),
+        fields(lines[0]),
+      ]),
+  );
+  const scenarios = recorded.flatMap(
+    (recording) => scenario(recording, metas.get(recording.path) ?? {}) ?? [],
+  );
+
+  const allMetas = [...metas.values()];
+  const providers: Report["environment"]["providers"] = {};
+  for (const name of providerName.options) {
+    const own = allMetas.filter((meta) => meta.provider === name);
+    const recordings = recorded.filter(({ path }) =>
+      path.startsWith(`${name}/`),
+    );
+    if (!recordings.length) continue;
+    const initVersions = recordings.flatMap(({ lines }) =>
+      eventsOf(lines.map(fields)).map((event) => event.claude_code_version),
+    );
+    providers[name] = {
+      sdkVersions: unique(own.map((meta) => meta.sdkVersion)),
+      agentVersions: orNone(
+        unique([...own.map((meta) => meta.cliVersion), ...initVersions]),
+      ),
+      modelsRequested: unique(own.map((meta) => meta.model)),
+      modelsUsed: orNone(
+        unique(
+          recordings.flatMap(({ lines }) =>
+            modelsUsed(name, lines.map(fields)),
+          ),
+        ),
+      ),
+    };
+  }
+
+  // Parsed, so that a report that does not match its schema is never written.
+  return reportSchema.parse({
+    environment: {
+      recordedOn: unique(
+        allMetas.map((meta) => String(meta.startedAt ?? "").slice(0, 10) || 0),
+      ),
+      operatingSystem,
+      node: unique(allMetas.map((meta) => meta.node)),
+      electron: unique(allMetas.map((meta) => meta.electron)),
+      providers,
+    },
+    scenarios,
+    redactions,
+  });
+}
