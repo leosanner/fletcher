@@ -1,8 +1,9 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { spikeDir } from "./paths.ts";
 
 // Unredacted: git-ignored, and never to be committed.
-const rawDir = join(import.meta.dirname, "..", "raw");
+const rawDir = join(spikeDir, "raw");
 
 export type RecordingInfo = {
   provider: string;
@@ -24,7 +25,17 @@ export function startRecording(info: RecordingInfo) {
   writeFileSync(path, "");
   writeFileSync(
     join(dir, `${info.scenario}.meta.json`),
-    `${JSON.stringify({ ...info, startedAt: new Date().toISOString() }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        ...info,
+        // What ran the SDK. `electron` is left out under plain Node.
+        node: process.versions.node,
+        electron: process.versions.electron,
+        startedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    )}\n`,
   );
 
   return {

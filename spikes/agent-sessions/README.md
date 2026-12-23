@@ -5,11 +5,26 @@ Throwaway code for [#8](https://github.com/leosanner/fletcher/issues/8): runs th
 ```
 pnpm spike claude fix-bug
 pnpm spike codex fix-bug
+pnpm spike:electron claude minimal
+pnpm spike:electron codex minimal
 ```
+
+`minimal` is one short command, for comparing Node with Electron. `spike:electron` builds `src/electron-main.ts` with electron-vite and runs the same session from that main process, with no window. It is a separate Electron app, so `packages/desktop` is unchanged; it uses the Electron binary that installing `packages/desktop` downloads.
 
 `pnpm-workspace.yaml` exempts the Claude Agent SDK packages from pnpm's minimum release age, because the version the spec names was newer than that. Remove the exemption with the spike.
 
-Each session works in a new copy of `sample-repo/` in the system's temporary directory, and replaces that scenario's recording in `raw/`. **`raw/` is unredacted and never committed.**
+Each session works in a new copy of `sample-repo/` in the system's temporary directory, and replaces that scenario's recording in `raw/`, whether Node or Electron ran it; its `.meta.json` says which. **`raw/` is unredacted and never committed.**
+
+## Node and Electron
+
+On macOS, started from a terminal, both providers logged in and ran from Electron as they did from Node, with the same kinds of events. What differs:
+
+- Electron brings its own Node (24, against the repository's 26).
+- `process.execPath` is Electron's binary. The Codex runner uses it to ask the bundled CLI for its version and login, so it sets `ELECTRON_RUN_AS_NODE`. This unpackaged build ran the script without it, but a packaged app's binary would start the app instead.
+- The bundle runs from `out/main/`, so the spike finds its folder by looking upwards rather than relative to the source file.
+- The SDKs stay outside the bundle (electron-vite's default for dependencies), and found their own executables in `node_modules`. Bundling them in, and packaging, were not tried.
+
+An app opened from Finder gets a short `PATH` and no shell variables. Imitated by clearing the environment, both providers still logged in, but Claude's command did not find a Homebrew `node` while Codex's, run in a login shell, did. The app will have to give sessions a `PATH`.
 
 ## What a Claude session cannot leave out
 

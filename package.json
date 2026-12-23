@@ -12,7 +12,8 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "biome check",
     "test": "vitest run && pnpm build && pnpm --filter @fletcher/desktop test:smoke",
-    "spike": "node spikes/agent-sessions/src/run.ts"
+    "spike": "node spikes/agent-sessions/src/run.ts",
+    "spike:electron": "pnpm --filter @fletcher/agent-sessions electron"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

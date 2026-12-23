@@ -2,8 +2,10 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { asNode } from "./env.ts";
+import { spikeDir } from "./paths.ts";
 
-const sample = join(import.meta.dirname, "..", "sample-repo");
+const sample = join(spikeDir, "sample-repo");
 
 /** A new repository outside this one, holding the sample with its failing test. */
 export function freshSampleCopy(): string {
@@ -13,7 +15,10 @@ export function freshSampleCopy(): string {
   git(copy, "add", ".");
   git(copy, "commit", "--quiet", "--no-verify", "--message", "sample");
 
-  const test = spawnSync("node", ["--test"], { cwd: copy });
+  const test = spawnSync(process.execPath, ["--test"], {
+    cwd: copy,
+    env: { ...process.env, ...asNode },
+  });
   if (test.status !== 1) {
     throw new Error("The sample repository's test must fail before a session.");
   }
