@@ -9,6 +9,8 @@ export type RecordingInfo = {
   scenario: string;
   model: string;
   sdkVersion: string;
+  /** The agent's own version, where its events do not report it. */
+  cliVersion?: string;
 };
 
 /**

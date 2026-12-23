@@ -1,4 +1,10 @@
 import { claudeModel, claudeSdkVersion, runClaude } from "./claude.ts";
+import {
+  codexCliVersion,
+  codexModel,
+  codexSdkVersion,
+  runCodex,
+} from "./codex.ts";
 import { startRecording } from "./recorder.ts";
 import { freshSampleCopy } from "./sample-copy.ts";
 import { type Scenario, scenarios } from "./scenarios.ts";
@@ -6,6 +12,12 @@ import { SessionRefused } from "./session.ts";
 
 const providers = {
   claude: { model: claudeModel, sdkVersion: claudeSdkVersion, run: runClaude },
+  codex: {
+    model: codexModel,
+    sdkVersion: codexSdkVersion,
+    cliVersion: codexCliVersion,
+    run: runCodex,
+  },
 };
 
 const isProvider = (name: string): name is keyof typeof providers =>
@@ -28,6 +40,7 @@ const recording = startRecording({
   scenario,
   model: provider.model,
   sdkVersion: provider.sdkVersion,
+  cliVersion: "cliVersion" in provider ? provider.cliVersion : undefined,
 });
 console.log(`Working in ${copy}`);
 console.log(`Recording to ${recording.path}`);
