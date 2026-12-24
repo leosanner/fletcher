@@ -47,6 +47,10 @@ _Avoid_: Log, transcript
 One execution of a workflow on a project.
 _Avoid_: Execution, job
 
+**Canvas**:
+The picture of one run, showing its steps, their tickets and the status of each. It is the center of the app, and selecting a part of it opens its details.
+_Avoid_: Board, graph, diagram
+
 **Approval**:
 A point where a workflow waits for the developer before it continues.
 _Avoid_: Gate, checkpoint
