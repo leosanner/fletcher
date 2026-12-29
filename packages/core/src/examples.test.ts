@@ -321,3 +321,10 @@ test("only the invite feature's tickets ask and are rejected", () => {
   expect(run.tickets.some((one) => one.permission)).toBe(false);
   expect(statusOf(run)).toEqual(["done", "done", "done", "done"]);
 });
+
+test("a run's time goes on with the invented work, to the pull request", () => {
+  expect(building().elapsedSeconds).toBe(0);
+  expect(after(building(), 30).elapsedSeconds).toBe(30);
+  const open = exampleReply(approveDocs(atDocs()));
+  expect(after(open, 20).elapsedSeconds).toBe(open.elapsedSeconds + 20);
+});

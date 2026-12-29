@@ -19,7 +19,7 @@ function built(...statuses: Status[]): Run {
     project: "acme-store",
     title: "User invites",
     branch: "feat/user-invites",
-    elapsedMinutes: 1,
+    elapsedSeconds: 60,
     orchestrator: { model: opus, verdict: "Accepted #13" },
     steps: stepNames.map((name) => ({
       name,

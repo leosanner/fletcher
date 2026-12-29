@@ -38,6 +38,8 @@ const counter = (page: Page) =>
 
 test("a run goes from New run to PR", async ({ page }) => {
   const { canvas, details, step } = await reachDocs(page);
+  // Its time has gone on with the work.
+  await expect(page.getByRole("banner")).toContainText(/[1-9]m/);
   await expect(
     canvas.getByRole("group", { name: "Orchestrator" }),
   ).toContainText("Accepted all 5");

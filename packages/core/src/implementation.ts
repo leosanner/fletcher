@@ -116,6 +116,7 @@ export function passTime(run: Run, seconds: number): Run {
   if (!run.tickets.some((ticket) => ticket.status === "running")) return run;
   return {
     ...run,
+    elapsedSeconds: run.elapsedSeconds + seconds,
     tickets: run.tickets.map((ticket) =>
       ticket.status === "running" && ticket.work
         ? {

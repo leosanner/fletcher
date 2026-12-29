@@ -13,7 +13,7 @@ function run(implementation: Status, ...tickets: Status[]): Run {
     project: "acme-store",
     title: "User invites",
     branch: "feat/user-invites",
-    elapsedMinutes: 1,
+    elapsedSeconds: 60,
     orchestrator: { model: { provider: "Claude", name: "Opus" } },
     steps: [{ name: "Implementation", status: implementation }],
     tickets: tickets.map((status, index) => ({

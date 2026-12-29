@@ -14,7 +14,7 @@ export function TopBar({ run }: { run: Run }) {
         <span className="font-mono text-mono-small">Run stopped</span>
       )}
       <span className="ml-auto font-mono text-mono-small text-text-muted">
-        {run.elapsedMinutes}m
+        {Math.floor(run.elapsedSeconds / 60)}m
       </span>
       <WaitingCounter run={run} />
     </header>

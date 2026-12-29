@@ -59,7 +59,12 @@ export function openPr(
 /** The pull request has been open for this much longer. */
 export function passOpenTime(run: Run, seconds: number): Run {
   const { pr } = run;
-  return pr ? { ...run, pr: { ...pr, seconds: pr.seconds + seconds } } : run;
+  if (!pr) return run;
+  return {
+    ...run,
+    elapsedSeconds: run.elapsedSeconds + seconds,
+    pr: { ...pr, seconds: pr.seconds + seconds },
+  };
 }
 
 /** A check passes. The step goes on: only merging ends the run. */

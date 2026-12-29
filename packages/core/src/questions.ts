@@ -53,7 +53,7 @@ export function startRun({
     project,
     title,
     branch: `feat/${slug(title)}`,
-    elapsedMinutes: 0,
+    elapsedSeconds: 0,
     orchestrator: { model },
     steps: stepNames.map((name) => ({
       name,

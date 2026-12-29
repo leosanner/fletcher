@@ -178,7 +178,8 @@ export type Run = {
   project: string;
   title: string;
   branch: string;
-  elapsedMinutes: number;
+  /** How long it has been going on. */
+  elapsedSeconds: number;
   orchestrator: {
     model: Model;
     /** Its latest judgment of a ticket, such as "Accepted #13". */

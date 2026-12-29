@@ -20,7 +20,7 @@ function reviewing(): Run {
     project: "acme-store",
     title: "User invites",
     branch: "feat/user-invites",
-    elapsedMinutes: 1,
+    elapsedSeconds: 60,
     orchestrator: { model: opus },
     steps: stepNames.map((name) => ({
       name,
