@@ -1,5 +1,14 @@
 import { expect, type Page } from "@playwright/test";
-import { openRun, tabTo, test } from "./app";
+import {
+  allowRequests,
+  expectNoOverflow,
+  openRun,
+  reachMap,
+  tabTo,
+  test,
+  untilAsked,
+  waitingCounter,
+} from "./app";
 
 /**
  * A new run taken through its questions, PRD, map and tickets to its docs,
@@ -7,34 +16,19 @@ import { openRun, tabTo, test } from "./app";
  */
 async function reachDocs(page: Page) {
   await page.clock.install();
-  const { canvas, details } = await openRun(page);
-  await page.getByRole("button", { name: "New run" }).click();
-  await page.getByRole("textbox", { name: "Your idea" }).fill("Invites.");
-  await page.getByRole("button", { name: "Start with questions" }).click();
-  const send = page.getByRole("button", { name: "Accept the rest and send" });
-  await send.click();
-  await send.click();
-  await details.getByRole("button", { name: "Approve" }).click();
+  const { canvas, details } = await reachMap(page);
   await page.clock.pauseAt(Date.now() + 60_000);
   await details.getByRole("button", { name: "Approve and start" }).click();
 
   // Both permission requests are answered as they come.
-  await page.clock.runFor(41_000);
-  for (const number of [52, 53]) {
-    await page
-      .getByRole("button", { name: `Details of #${number}`, exact: true })
-      .click();
-    await details.getByRole("button", { name: "Allow" }).click();
-  }
+  await page.clock.runFor(untilAsked);
+  await allowRequests(page, details);
   const step = (name: string) =>
     canvas.getByRole("group", { name: `Step ${name}`, exact: true });
   await page.clock.runFor(150_000);
   await expect(step("Document")).toContainText("Waiting · Review docs");
   return { canvas, details, step };
 }
-
-const counter = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: /waiting for you$/ });
 
 test("a run goes from New run to PR", async ({ page }) => {
   const { canvas, details, step } = await reachDocs(page);
@@ -44,7 +38,7 @@ test("a run goes from New run to PR", async ({ page }) => {
     canvas.getByRole("group", { name: "Orchestrator" }),
   ).toContainText("Accepted all 5");
 
-  await counter(page).click();
+  await waitingCounter(page).click();
   await expect(details.getByRole("heading", { level: 2 })).toHaveText(
     "Document",
   );
@@ -84,7 +78,7 @@ test("a run goes from New run to PR", async ({ page }) => {
     "feat: invites",
   );
   await expect(details).toContainText("#56");
-  await expect(counter(page)).toBeHidden();
+  await expect(waitingCounter(page)).toBeHidden();
   const checks = details
     .getByRole("list", { name: "Checks" })
     .getByRole("listitem");
@@ -163,19 +157,13 @@ test("the docs are approved by keyboard and fit 1200 by 800", async ({
   });
   const { details } = await reachDocs(page);
   const title = details.getByRole("heading", { level: 2 });
-  const noOverflow = async () => {
-    const overflow = await details
-      .locator("> div")
-      .evaluate((element) => element.scrollWidth - element.clientWidth);
-    expect(overflow).toBe(0);
-  };
   await page.getByRole("button", { name: "Details of Document" }).click();
   for (const name of ["Approve", "Ask for changes", "CHANGELOG.md new"]) {
     await expect(details.getByRole("button", { name })).toBeInViewport({
       ratio: 1,
     });
   }
-  await noOverflow();
+  await expectNoOverflow(details);
 
   await details.getByRole("button", { name: "Approve" }).focus();
   await tabTo(page, "Ask for changes");
@@ -193,7 +181,7 @@ test("the docs are approved by keyboard and fit 1200 by 800", async ({
   const github = details.getByRole("button", { name: "Open on GitHub" });
   await github.scrollIntoViewIfNeeded();
   await expect(github).toBeInViewport({ ratio: 1 });
-  await noOverflow();
+  await expectNoOverflow(details);
   await tabTo(page, "Result");
   await tabTo(page, "Result");
   await tabTo(page, "Open on GitHub");

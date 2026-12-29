@@ -1,5 +1,13 @@
 import { expect, type Page } from "@playwright/test";
-import { openRun, tabTo, test } from "./app";
+import {
+  allowRequests,
+  openRun,
+  reachMap,
+  tabTo,
+  test,
+  untilAsked,
+  waitingCounter,
+} from "./app";
 
 /** Opens an example run, with time passing only when the test says. */
 async function open(page: Page, name: RegExp) {
@@ -15,9 +23,6 @@ async function open(page: Page, name: RegExp) {
       .click();
   return { canvas, details, ticket, select };
 }
-
-const counter = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: /waiting for you$/ });
 
 const failed = /New pricing page/;
 const errored = /Contact form/;
@@ -45,7 +50,7 @@ test("a ticket that failed twice says why, and is tried again with a note", asyn
   await expect(details.getByRole("heading", { level: 2 })).toBeFocused();
   await expect(details).toContainText("Your noteSay it is billed yearly.");
   await expect(details).toContainText("Attempt3");
-  await expect(counter(page)).toBeHidden();
+  await expect(waitingCounter(page)).toBeHidden();
 
   await page.clock.runFor(30_000);
   await expect(ticket(32)).toContainText("Done");
@@ -78,7 +83,7 @@ test("skipping names what is skipped with it, and can be cancelled", async ({
   await expect(ticket(34)).toContainText("Running");
   await page.clock.runFor(100);
   await expect(details.getByRole("heading", { level: 2 })).toBeFocused();
-  await expect(counter(page)).toBeHidden();
+  await expect(waitingCounter(page)).toBeHidden();
 });
 
 test("a stopped ticket waits, while the others go on", async ({ page }) => {
@@ -87,7 +92,7 @@ test("a stopped ticket waits, while the others go on", async ({ page }) => {
   await details.getByRole("tab", { name: "Session" }).click();
   await details.getByRole("button", { name: "Stop this ticket" }).click();
   await expect(ticket(34)).toContainText("Stopped");
-  await expect(counter(page)).toHaveText("2 waiting for you");
+  await expect(waitingCounter(page)).toHaveText("2 waiting for you");
   for (const name of ["Try again", "Skip ticket", "Stop run"]) {
     await expect(details.getByRole("button", { name })).toBeVisible();
   }
@@ -112,7 +117,7 @@ test("stopping the run ends its tickets and leaves it readable", async ({
   await expect(
     canvas.getByRole("group", { name: "Step Implementation" }),
   ).toContainText("Stopped · 1 of 4 done");
-  await expect(counter(page)).toBeHidden();
+  await expect(waitingCounter(page)).toBeHidden();
   await expect(details.getByRole("button", { name: "Try again" })).toBeHidden();
   await expect(
     details.getByRole("region", { name: "Rejections" }),
@@ -181,25 +186,13 @@ test("a session error is retried with another model", async ({ page }) => {
 
 test("a rejected attempt is retried once without asking", async ({ page }) => {
   await page.clock.install();
-  const { canvas, details } = await openRun(page);
-  await page.getByRole("button", { name: "New run" }).click();
-  await page.getByRole("textbox", { name: "Your idea" }).fill("Invites.");
-  await page.getByRole("button", { name: "Start with questions" }).click();
-  const send = page.getByRole("button", { name: "Accept the rest and send" });
-  await send.click();
-  await send.click();
-  await details.getByRole("button", { name: "Approve" }).click();
+  const { canvas, details } = await reachMap(page);
   await page.clock.pauseAt(Date.now() + 60_000);
   await details.getByRole("button", { name: "Approve and start" }).click();
 
   // Both permission requests are answered as they come.
-  await page.clock.runFor(41_000);
-  for (const number of [52, 53]) {
-    await page
-      .getByRole("button", { name: `Details of #${number}`, exact: true })
-      .click();
-    await details.getByRole("button", { name: "Allow" }).click();
-  }
+  await page.clock.runFor(untilAsked);
+  await allowRequests(page, details);
   const fifth = canvas.getByRole("article", { name: /^#55 / });
   // Close to the end of its first attempt, then a second at a time.
   await page.clock.runFor(50_000);

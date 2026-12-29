@@ -1,5 +1,12 @@
 import { expect, type Page } from "@playwright/test";
-import { boxOf, openRun, tabTo, test } from "./app";
+import {
+  boxOf,
+  expectNoOverflow,
+  openRun,
+  startNewRun,
+  tabTo,
+  test,
+} from "./app";
 
 const idea = "Let team admins invite people by email and choose their role.";
 
@@ -9,9 +16,7 @@ const newRunButton = (page: Page) =>
 /** From the example project to the first round of questions of a new run. */
 async function startQuestions(page: Page) {
   const run = await openRun(page);
-  await newRunButton(page).click();
-  await page.getByRole("textbox", { name: "Your idea" }).fill(idea);
-  await page.getByRole("button", { name: "Start with questions" }).click();
+  await startNewRun(page, idea);
   return run;
 }
 
@@ -155,10 +160,7 @@ test("the questions fit the collapsed details too", async ({ page }) => {
   expect((await boxOf(field)).width).toBeGreaterThan(150);
   await send(page).scrollIntoViewIfNeeded();
   await expect(send(page)).toBeInViewport({ ratio: 1 });
-  const overflow = await details
-    .locator("> div")
-    .evaluate((element) => element.scrollWidth - element.clientWidth);
-  expect(overflow).toBe(0);
+  await expectNoOverflow(details);
 });
 
 test("the project of the new run can be chosen by keyboard", async ({
@@ -245,9 +247,5 @@ test("the form and the questions stay usable at 1200 by 800", async ({
     await expect(part).toBeInViewport({ ratio: 1 });
   }
   // Nothing hides to the side.
-  const overflow = await page
-    .getByRole("complementary", { name: "Details" })
-    .locator("> div")
-    .evaluate((element) => element.scrollWidth - element.clientWidth);
-  expect(overflow).toBe(0);
+  await expectNoOverflow(page.getByRole("complementary", { name: "Details" }));
 });

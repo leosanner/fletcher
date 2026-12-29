@@ -1,38 +1,29 @@
 import { expect, type Page } from "@playwright/test";
-import { openRun, tabTo, test } from "./app";
+import {
+  expectNoOverflow,
+  openRun,
+  reachMap,
+  tabTo,
+  test,
+  untilAsked,
+  waitingCounter,
+} from "./app";
 
-/**
- * The map of a new run, waiting for approval. The invented agent works only when
- * the test lets time pass.
- */
-async function reachMap(page: Page) {
+/** The invented agent works only when the test lets time pass. */
+async function reachPausedMap(page: Page) {
   await page.clock.install();
-  const run = await openRun(page);
-  await page.getByRole("button", { name: "New run" }).click();
-  await page.getByRole("textbox", { name: "Your idea" }).fill("Invites.");
-  await page.getByRole("button", { name: "Start with questions" }).click();
-  const send = page.getByRole("button", { name: "Accept the rest and send" });
-  await send.click();
-  await send.click();
-  await run.details.getByRole("button", { name: "Approve" }).click();
-  await expect(run.details).toContainText("Start with this map?");
+  const run = await reachMap(page);
   await page.clock.pauseAt(Date.now() + 60_000);
   return run;
 }
 
 async function start(page: Page) {
-  const run = await reachMap(page);
+  const run = await reachPausedMap(page);
   await run.details.getByRole("button", { name: "Approve and start" }).click();
   const ticket = (number: number) =>
     run.canvas.getByRole("article", { name: new RegExp(`^#${number} `) });
-  return { ...run, ticket, counter: counterOf(page) };
+  return { ...run, ticket, counter: waitingCounter(page) };
 }
-
-const counterOf = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: /waiting for you$/ });
-
-/** Far enough for both of a new run's permission requests to be raised. */
-const untilAsked = 41_000;
 
 test("tickets start when their blockers are done and are judged", async ({
   page,
@@ -128,7 +119,7 @@ test("a session waits with its permission request, and then goes on", async ({
 });
 
 test("no more tickets run at once than chosen", async ({ page }) => {
-  const { canvas, details } = await reachMap(page);
+  const { canvas, details } = await reachPausedMap(page);
   await details.getByRole("combobox", { name: "Running at once" }).click();
   await page.getByRole("option", { name: "1 at most" }).click();
   await details.getByRole("button", { name: "Approve and start" }).click();
@@ -158,13 +149,13 @@ test("the sidebar shows a run that waits while another is open", async ({
 
 test("the counter leads to the one ticket that waits", async ({ page }) => {
   const { details } = await openRun(page);
-  await counterOf(page).click();
+  await waitingCounter(page).click();
   await expect(details.getByRole("heading", { level: 2 })).toHaveText(
     "Accept invite page",
   );
   await expect(details.getByRole("heading", { level: 2 })).toBeFocused();
   await details.getByRole("button", { name: "Allow" }).click();
-  await expect(counterOf(page)).toBeHidden();
+  await expect(waitingCounter(page)).toBeHidden();
 });
 
 test("a request is found and answered by keyboard", async ({ page }) => {
@@ -176,15 +167,15 @@ test("a request is found and answered by keyboard", async ({ page }) => {
   const focused = page.locator(":focus");
   const title = details.getByRole("heading", { level: 2 });
 
-  await counterOf(page).focus();
+  await waitingCounter(page).focus();
   await page.keyboard.press("Enter");
   await expect(focused).toHaveAccessibleName(/^#52 /);
   await page.keyboard.press("ArrowDown");
   await expect(focused).toHaveAccessibleName(/^#53 /);
   // Esc closes the list, and not the details.
   await page.keyboard.press("Escape");
-  await expect(counterOf(page)).toBeFocused();
-  await expect(counterOf(page)).toHaveCSS("outline-style", "solid");
+  await expect(waitingCounter(page)).toBeFocused();
+  await expect(waitingCounter(page)).toHaveCSS("outline-style", "solid");
   await expect(details).toBeVisible();
 
   await page.keyboard.press("Enter");
@@ -209,16 +200,13 @@ test("a permission request fits a window of 1200 by 800", async ({
     BrowserWindow.getAllWindows()[0].setContentSize(1200, 800);
   });
   const { details } = await openRun(page);
-  await counterOf(page).click();
+  await waitingCounter(page).click();
   for (const name of ["Allow", "Deny"]) {
     await expect(details.getByRole("button", { name })).toBeInViewport({
       ratio: 1,
     });
   }
-  const overflow = await details
-    .locator("> div")
-    .evaluate((element) => element.scrollWidth - element.clientWidth);
-  expect(overflow).toBe(0);
+  await expectNoOverflow(details);
   await expect(page.getByRole("article", { name: /^#15 / })).toBeInViewport({
     ratio: 1,
   });
@@ -228,11 +216,11 @@ test("the counter keeps the focus as more comes to wait", async ({ page }) => {
   await start(page);
   // The first request is in, and the second is not.
   await page.clock.runFor(37_000);
-  await counterOf(page).focus();
-  await expect(counterOf(page)).toHaveText("1 waiting for you");
+  await waitingCounter(page).focus();
+  await expect(waitingCounter(page)).toHaveText("1 waiting for you");
   await page.clock.runFor(4000);
-  await expect(counterOf(page)).toHaveText("2 waiting for you");
-  await expect(counterOf(page)).toBeFocused();
+  await expect(waitingCounter(page)).toHaveText("2 waiting for you");
+  await expect(waitingCounter(page)).toBeFocused();
 });
 
 test("jumping brings an already open ticket back into view", async ({
@@ -240,7 +228,7 @@ test("jumping brings an already open ticket back into view", async ({
 }) => {
   const { canvas, details } = await openRun(page);
   const ticket = canvas.getByRole("article", { name: /^#15 / });
-  await counterOf(page).click();
+  await waitingCounter(page).click();
   await expect(details).toContainText("Permission request");
   // Jumping moves the focus there, which has to happen before it is moved on.
   await expect(details.getByRole("heading", { level: 2 })).toBeFocused();
@@ -250,6 +238,6 @@ test("jumping brings an already open ticket back into view", async ({
     await page.keyboard.press("ArrowRight");
     await expect(ticket).not.toBeInViewport({ timeout: 100 });
   }).toPass();
-  await counterOf(page).click();
+  await waitingCounter(page).click();
   await expect(ticket).toBeInViewport({ ratio: 1 });
 });

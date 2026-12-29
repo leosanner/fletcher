@@ -1,27 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { openRun, tabTo, test } from "./app";
-
-/** From the example project to the PRD of a new run, waiting for approval. */
-async function reachPrd(page: Page) {
-  const run = await openRun(page);
-  await page.getByRole("button", { name: "New run" }).click();
-  await page
-    .getByRole("textbox", { name: "Your idea" })
-    .fill("Let admins invite people by email.");
-  await page.getByRole("button", { name: "Start with questions" }).click();
-  const send = page.getByRole("button", { name: "Accept the rest and send" });
-  await send.click();
-  await send.click();
-  await expect(run.details).toContainText("Approve the PRD?");
-  return run;
-}
-
-async function reachMap(page: Page) {
-  const run = await reachPrd(page);
-  await run.details.getByRole("button", { name: "Approve" }).click();
-  await expect(run.details).toContainText("Start with this map?");
-  return run;
-}
+import { expectNoOverflow, reachMap, reachPrd, tabTo, test } from "./app";
 
 const choose = async (page: Page, role: string, option: string) => {
   await page.getByRole("combobox", { name: role }).click();
@@ -186,19 +164,12 @@ test("the approvals stay usable at 1200 by 800", async ({ app, page }) => {
     BrowserWindow.getAllWindows()[0].setContentSize(1200, 800);
   });
   const { canvas, details } = await reachPrd(page);
-  const noOverflow = async () => {
-    const overflow = await details
-      .locator("> div")
-      .evaluate((element) => element.scrollWidth - element.clientWidth);
-    expect(overflow).toBe(0);
-  };
-
   for (const name of ["Approve", "Ask for changes"]) {
     await expect(
       details.getByRole("button", { name, exact: true }),
     ).toBeInViewport({ ratio: 1 });
   }
-  await noOverflow();
+  await expectNoOverflow(details);
   await details.getByRole("button", { name: "Approve" }).click();
 
   await expect(
@@ -211,7 +182,7 @@ test("the approvals stay usable at 1200 by 800", async ({ app, page }) => {
   const reload = details.getByRole("button", { name: "Reload map" });
   await reload.scrollIntoViewIfNeeded();
   await expect(reload).toBeInViewport({ ratio: 1 });
-  await noOverflow();
+  await expectNoOverflow(details);
 });
 
 test("the whole map comes into view from wherever it was left", async ({
