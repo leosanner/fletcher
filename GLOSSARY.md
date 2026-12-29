@@ -20,6 +20,14 @@ _Avoid_: Phase, stage
 A slice of a spec's work that can be implemented and reviewed on its own.
 _Avoid_: Task, sub-issue
 
+**Attempt**:
+One try at implementing a ticket. A rejected first attempt is retried once; after the second, the developer decides.
+_Avoid_: Retry
+
+**Verdict**:
+The orchestrator's judgment of a ticket's result: accepted or rejected.
+_Avoid_: Approval, review
+
 **Ticket map**:
 The order in which a spec's tickets are implemented, showing which tickets block which.
 _Avoid_: Task graph, implementation plan
@@ -38,6 +46,9 @@ A job within a workflow that is assigned its own provider and model, such as orc
 **Session**:
 One continuous conversation with a provider's agent, which can be continued later. A step continues an existing session or starts a new one.
 _Avoid_: Thread, conversation
+
+**Subagent**:
+An agent that a session starts itself, through its provider, to do part of its work.
 
 **Recording**:
 The saved sequence of events from one session.
