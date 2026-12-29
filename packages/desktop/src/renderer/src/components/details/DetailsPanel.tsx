@@ -17,11 +17,6 @@ export function DetailsPanel({
 }) {
   const expanded = useAppStore((state) => state.detailsExpanded);
   const toggleExpanded = useAppStore((state) => state.toggleDetailsExpanded);
-  const ticket =
-    selection.kind === "ticket"
-      ? run.tickets.find((one) => one.number === selection.number)
-      : undefined;
-
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       // Something on top of the panel may have taken it already.
@@ -31,12 +26,7 @@ export function DetailsPanel({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
-  const above =
-    selection.kind === "ticket"
-      ? `#${selection.number}`
-      : selection.name === "PRD"
-        ? run.steps.find((step) => step.name === "PRD")?.summary
-        : "Step";
+  const { above, title, result } = describe(run, selection);
 
   return (
     <aside
@@ -63,9 +53,7 @@ export function DetailsPanel({
             Close
           </Button>
         </div>
-        <h2 className="text-heading">
-          {selection.kind === "step" ? selection.name : ticket?.title}
-        </h2>
+        <h2 className="text-heading">{title}</h2>
       </header>
       {/* Each selection starts on its result. */}
       <Tabs.Root
@@ -78,11 +66,7 @@ export function DetailsPanel({
           <Tab value="session">Session</Tab>
         </Tabs.List>
         <Tabs.Content value="result" className="flex flex-col gap-5.5">
-          {ticket ? (
-            <TicketResult run={run} ticket={ticket} />
-          ) : (
-            <p className="text-text-muted">Nothing here yet.</p>
-          )}
+          {result}
         </Tabs.Content>
         <Tabs.Content value="session">
           <p className="text-text-muted">No session to show yet.</p>
@@ -90,6 +74,27 @@ export function DetailsPanel({
       </Tabs.Root>
     </aside>
   );
+}
+
+const nothingYet = <p className="text-text-muted">Nothing here yet.</p>;
+
+/** What the panel says about the selected step or ticket. */
+function describe(run: Run, selection: Selection) {
+  if (selection.kind === "step") {
+    const step = run.steps.find((one) => one.name === selection.name);
+    return {
+      // The PRD goes by its spec, as the design draws it.
+      above: selection.name === "PRD" ? step?.summary : "Step",
+      title: selection.name,
+      result: nothingYet,
+    };
+  }
+  const ticket = run.tickets.find((one) => one.number === selection.number);
+  return {
+    above: `#${selection.number}`,
+    title: ticket?.title,
+    result: ticket ? <TicketResult run={run} ticket={ticket} /> : nothingYet,
+  };
 }
 
 function Tab({ value, children }: { value: string; children: string }) {

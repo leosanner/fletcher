@@ -1,14 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { boxOf, openRepository, test } from "./app";
-
-/** Opens the example project, which shows its first run. */
-async function openRun(page: Page) {
-  await openRepository(page);
-  return {
-    canvas: page.getByRole("region", { name: "Canvas" }),
-    details: page.getByRole("complementary", { name: "Details" }),
-  };
-}
+import { boxOf, openRun, test } from "./app";
 
 const select = (page: Page, item: string) =>
   page.getByRole("button", { name: `Details of ${item}`, exact: true });
@@ -254,4 +245,51 @@ test("dragging from a ticket pans without opening it", async ({ page }) => {
     expect((await boxOf(ticket)).x).toBeGreaterThan(from.x);
   }).toPass();
   await expect(details).toBeHidden();
+});
+
+test("the steps cannot be moved out of view while expanded", async ({
+  page,
+}) => {
+  const { canvas, details } = await openRun(page);
+  await select(page, "PRD").click();
+  await expect(details.getByRole("button", { name: "Collapse" })).toBeVisible();
+  const step = canvas.getByRole("group", { name: "Step PR", exact: true });
+  const before = await boxOf(step);
+
+  await canvas.focus();
+  for (const key of ["ArrowRight", "ArrowDown", "+", "0"]) {
+    await page.keyboard.press(key);
+  }
+  const empty = await boxOf(canvas);
+  const start = { x: empty.x + 20, y: empty.y + empty.height - 100 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 90, start.y - 60, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.wheel(0, -400);
+
+  expect(await boxOf(step)).toEqual(before);
+});
+
+test("leaving expanded details returns to the view that was left", async ({
+  page,
+}) => {
+  const { canvas, details } = await openRun(page);
+  const ticket = canvas.getByRole("article", { name: /^#13 / });
+  const start = await boxOf(ticket);
+  await canvas.focus();
+  for (let press = 0; press < 3; press++) {
+    await page.keyboard.press("ArrowLeft");
+  }
+  await expect.poll(async () => (await boxOf(ticket)).x).toBe(start.x + 240);
+  const left = await boxOf(ticket);
+
+  // From one step's details straight to another's, which are not expanded.
+  await select(page, "PRD").click();
+  await select(page, "PR").evaluate((button: HTMLElement) => button.click());
+  await expect(details.getByRole("button", { name: "Expand" })).toBeVisible();
+  await expect(canvas.getByRole("article")).toHaveCount(5);
+  await details.getByRole("button", { name: "Close" }).click();
+
+  await expect.poll(async () => await boxOf(ticket)).toEqual(left);
 });

@@ -1,8 +1,12 @@
-import type { Run, Ticket, TicketWork, Tokens } from "@fletcher/core";
+import {
+  maxAttempts,
+  type Run,
+  type Ticket,
+  type TicketWork,
+  type Tokens,
+  ticketBranch,
+} from "@fletcher/core";
 import { duration, modelName } from "../canvas/format";
-
-/** A failed ticket is retried once. */
-const attempts = 2;
 
 type Fact = {
   label: string;
@@ -30,19 +34,20 @@ function subagentsFact({ count, notReported }: Subagents): Fact {
 
 type Subagents = NonNullable<TicketWork["subagents"]>;
 
-function factsOf(run: Run, { number, model, seconds, work }: Ticket): Fact[] {
+function factsOf(run: Run, ticket: Ticket): Fact[] {
+  const { model, work } = ticket;
   const notStarted = "Not started";
   return [
     { label: "Model", value: modelName(model) },
     {
       label: "Attempt",
-      value: work ? `${work.attempt} of ${attempts}` : notStarted,
+      value: work ? `${work.attempt} of ${maxAttempts}` : notStarted,
     },
     {
       label: "Time",
-      value: seconds === undefined ? notStarted : duration(seconds),
+      value: work ? duration(work.seconds) : notStarted,
     },
-    { label: "Branch", value: work ? `${run.branch}-${number}` : notStarted },
+    { label: "Branch", value: work ? ticketBranch(run, ticket) : notStarted },
     { label: "Commits", value: work ? work.commits : notStarted },
     work ? tokensFact(work.tokens) : { label: "Tokens", value: notStarted },
     ...(work?.subagents ? [subagentsFact(work.subagents)] : []),

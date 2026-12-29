@@ -41,8 +41,8 @@ export function TicketNode({
             by {openBlockers.map((number) => `#${number}`).join(", ")}
           </span>
         )}
-        {!blocked && ticket.seconds !== undefined && (
-          <span>{duration(ticket.seconds)}</span>
+        {!blocked && ticket.work && (
+          <span>{duration(ticket.work.seconds)}</span>
         )}
       </div>
       <span

@@ -1,14 +1,8 @@
-import { expect, type Page } from "@playwright/test";
-import { boxOf, openRepository, test } from "./app";
-
-/** Opens the example project, which shows its first run. */
-async function openRun(page: Page) {
-  await openRepository(page);
-  return page.getByRole("region", { name: "Canvas" });
-}
+import { expect } from "@playwright/test";
+import { boxOf, openRun, test } from "./app";
 
 test("an example run shows its steps with their status", async ({ page }) => {
-  const canvas = await openRun(page);
+  const { canvas } = await openRun(page);
 
   const steps = canvas.getByRole("group", { name: /^Step / });
   await expect(steps).toHaveText([
@@ -25,7 +19,7 @@ test("an example run shows its steps with their status", async ({ page }) => {
 });
 
 test("an example run shows its orchestrator and tickets", async ({ page }) => {
-  const canvas = await openRun(page);
+  const { canvas } = await openRun(page);
 
   await expect(
     canvas.getByRole("group", { name: "Orchestrator" }),
@@ -54,7 +48,7 @@ test("an example run shows its orchestrator and tickets", async ({ page }) => {
 });
 
 test("another run shows its own tickets", async ({ page }) => {
-  const canvas = await openRun(page);
+  const { canvas } = await openRun(page);
   await page.getByRole("button", { name: /Export to CSV/ }).click();
 
   await expect(canvas.getByRole("article")).toHaveCount(3);
@@ -64,7 +58,7 @@ test("another run shows its own tickets", async ({ page }) => {
 });
 
 test("tickets cannot be dragged or connected", async ({ page }) => {
-  const canvas = await openRun(page);
+  const { canvas } = await openRun(page);
   const first = canvas.getByRole("article", { name: /^#13 / });
   const second = canvas.getByRole("article", { name: /^#14 / });
 
@@ -95,7 +89,7 @@ test("tickets cannot be dragged or connected", async ({ page }) => {
 test("the keyboard pans and zooms the canvas, with a visible focus", async ({
   page,
 }) => {
-  const canvas = await openRun(page);
+  const { canvas } = await openRun(page);
   const ticket = canvas.getByRole("article", { name: /^#13 / });
   const before = await boxOf(ticket);
   const focused = page.locator(":focus");
@@ -141,7 +135,7 @@ test("a run fits a window of 1200 by 800", async ({ app, page }) => {
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].setContentSize(1200, 800);
   });
-  const canvas = await openRun(page);
+  const { canvas } = await openRun(page);
 
   for (const part of [
     ...(await canvas.getByRole("group", { name: /^Step / }).all()),

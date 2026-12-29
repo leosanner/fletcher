@@ -27,6 +27,8 @@ export type Tokens =
 
 /** What there is to show of the work on a ticket, once it has started. */
 export type TicketWork = {
+  /** How long it has been worked on. */
+  seconds: number;
   attempt: number;
   commits: number;
   tokens: Tokens;
@@ -44,8 +46,6 @@ export type Ticket = {
   blockedBy: number[];
   model: Model;
   whatToBuild: string;
-  /** How long it has been worked on. Absent until it starts. */
-  seconds?: number;
   /** Absent until it starts. */
   work?: TicketWork;
 };
@@ -64,6 +64,14 @@ export type Run = {
   steps: Step[];
   tickets: Ticket[];
 };
+
+/** A failed ticket is retried once. */
+export const maxAttempts = 2;
+
+/** The branch a ticket is implemented on. */
+export function ticketBranch(run: Run, ticket: Ticket): string {
+  return `${run.branch}-${ticket.number}`;
+}
 
 /** The numbers of the tickets a ticket still waits for. */
 export function openBlockers(run: Run, ticket: Ticket): number[] {

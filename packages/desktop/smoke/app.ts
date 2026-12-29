@@ -37,6 +37,15 @@ export const openRepository = (page: Page) =>
     .getByRole("button", { name: "Open repository" })
     .click();
 
+/** Opens the example project, which shows its first run. */
+export async function openRun(page: Page) {
+  await openRepository(page);
+  return {
+    canvas: page.getByRole("region", { name: "Canvas" }),
+    details: page.getByRole("complementary", { name: "Details" }),
+  };
+}
+
 /** Where something is on the screen. */
 export const boxOf = async (locator: Locator) => {
   const box = await locator.boundingBox();

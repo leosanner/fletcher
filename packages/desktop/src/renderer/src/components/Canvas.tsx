@@ -12,6 +12,7 @@ import {
   type Ref,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
 } from "react";
 import { selectionId, useAppStore } from "../store";
@@ -78,11 +79,15 @@ function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
     state.selection ? selectionId(state.selection) : null,
   );
   const width = useViewportStore((state) => state.width);
+  const revealSelected = useEffectEvent(() => {
+    if (selected) reveal(selected);
+  });
   // The details take room from the canvas, which may hide what they are about.
+  // Only a new width is a reason to look: before it, the old one is read.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new width is why to look again.
   useEffect(() => {
-    if (selected) reveal(selected);
-  }, [selected, width, reveal]);
+    revealSelected();
+  }, [width]);
   const fit = () => flow.fitView({ padding: "24px", maxZoom: 1 });
 
   // Tab may reach a part of the run that is out of view.
@@ -94,6 +99,8 @@ function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
   const onKeyDown = (event: KeyboardEvent) => {
     // The buttons on the canvas keep their own keys.
     if (event.target !== event.currentTarget) return;
+    // Expanded, the view stays on the steps.
+    if (expanded) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const arrow = arrows[event.key];
     if (arrow) {
@@ -159,6 +166,10 @@ function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
         edgeTypes={edgeTypes}
         minZoom={zoom.min}
         maxZoom={zoom.max}
+        panOnDrag={!expanded}
+        zoomOnScroll={!expanded}
+        zoomOnPinch={!expanded}
+        zoomOnDoubleClick={!expanded}
         nodesDraggable={false}
         nodesConnectable={false}
         nodesFocusable={false}

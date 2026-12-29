@@ -48,10 +48,15 @@ export const exampleRuns: Run[] = [
         status: "done",
         blockedBy: [],
         model: sonnet,
-        seconds: 544,
         whatToBuild:
           "A table for invites and the rules for who can create one.",
-        work: { attempt: 1, commits: 3, tokens: 48210, verdict: "Accepted" },
+        work: {
+          seconds: 544,
+          attempt: 1,
+          commits: 3,
+          tokens: 48210,
+          verdict: "Accepted",
+        },
       },
       {
         number: 14,
@@ -59,10 +64,9 @@ export const exampleRuns: Run[] = [
         status: "running",
         blockedBy: [13],
         model: sonnet,
-        seconds: 372,
         whatToBuild:
           "Creating an invite sends an email with its link. A failed send is shown and can be sent again.",
-        work: { attempt: 1, commits: 1, tokens: "after-turn" },
+        work: { seconds: 372, attempt: 1, commits: 1, tokens: "after-turn" },
       },
       {
         number: 15,
@@ -70,10 +74,9 @@ export const exampleRuns: Run[] = [
         status: "waiting",
         blockedBy: [13],
         model: sonnet,
-        seconds: 220,
         whatToBuild:
           "Opening an invite link shows who invited you and lets you join the team. An expired link explains what to do next.",
-        work: { attempt: 1, commits: 2, tokens: "after-turn" },
+        work: { seconds: 220, attempt: 1, commits: 2, tokens: "after-turn" },
       },
       {
         number: 16,
@@ -110,10 +113,10 @@ export const exampleRuns: Run[] = [
         status: "done",
         blockedBy: [],
         model: codex,
-        seconds: 700,
         whatToBuild:
           "Let the developer choose which columns go into the export.",
         work: {
+          seconds: 700,
           attempt: 1,
           commits: 3,
           tokens: {
@@ -134,9 +137,8 @@ export const exampleRuns: Run[] = [
         status: "running",
         blockedBy: [21],
         model: codex,
-        seconds: 242,
         whatToBuild: "Turn the chosen columns and rows into a CSV file.",
-        work: { attempt: 1, commits: 1, tokens: "after-turn" },
+        work: { seconds: 242, attempt: 1, commits: 1, tokens: "after-turn" },
       },
       {
         number: 23,
@@ -164,9 +166,14 @@ export const exampleRuns: Run[] = [
         status: "done",
         blockedBy: [],
         model: sonnet,
-        seconds: 611,
         whatToBuild: "A table that compares what each plan includes.",
-        work: { attempt: 1, commits: 2, tokens: 39540, verdict: "Accepted" },
+        work: {
+          seconds: 611,
+          attempt: 1,
+          commits: 2,
+          tokens: 39540,
+          verdict: "Accepted",
+        },
       },
       {
         number: 32,
@@ -174,10 +181,15 @@ export const exampleRuns: Run[] = [
         status: "waiting",
         blockedBy: [31],
         model: sonnet,
-        seconds: 1328,
         whatToBuild:
           "A switch between yearly and monthly prices, showing what a year saves.",
-        work: { attempt: 2, commits: 4, tokens: 91877, verdict: "Rejected" },
+        work: {
+          seconds: 1328,
+          attempt: 2,
+          commits: 4,
+          tokens: 91877,
+          verdict: "Rejected",
+        },
       },
       {
         number: 33,
@@ -194,10 +206,9 @@ export const exampleRuns: Run[] = [
         status: "running",
         blockedBy: [31],
         model: sonnet,
-        seconds: 1231,
         whatToBuild:
           "The questions people ask before paying, each with a short answer.",
-        work: { attempt: 1, commits: 2, tokens: "after-turn" },
+        work: { seconds: 1231, attempt: 1, commits: 2, tokens: "after-turn" },
       },
     ],
   },
@@ -217,10 +228,10 @@ export const exampleRuns: Run[] = [
         status: "waiting",
         blockedBy: [],
         model: sonnet,
-        seconds: 95,
         whatToBuild:
           "A form for name, email and message that says what is missing before sending.",
         work: {
+          seconds: 95,
           attempt: 1,
           commits: 0,
           tokens: {
