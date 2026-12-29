@@ -100,6 +100,33 @@ test("a permission request is denied, and the ticket goes on", async ({
   await expect(ticket(52)).toContainText("Done");
 });
 
+test("a session waits with its permission request, and then goes on", async ({
+  page,
+}) => {
+  const { details } = await start(page);
+  // #52 has just started, and asks six seconds in.
+  await page.clock.runFor(30_000);
+  await page.getByRole("button", { name: "Details of #52" }).click();
+  await details.getByRole("tab", { name: "Session" }).click();
+  const entries = details
+    .getByRole("list", { name: "Session entries" })
+    .getByRole("listitem");
+  await page.clock.runFor(6000);
+  const request = details.getByRole("region", { name: "Permission request" });
+  await expect(request).toContainText("Waiting for you");
+  await expect(entries).toHaveCount(3);
+  // The recording has more, which would have arrived by now.
+  await page.clock.runFor(10_000);
+  await expect(entries).toHaveCount(3);
+
+  await details.getByRole("tab", { name: "Result" }).click();
+  await details.getByRole("button", { name: "Allow" }).click();
+  await details.getByRole("tab", { name: "Session" }).click();
+  await expect(entries).toHaveCount(3);
+  await page.clock.runFor(2000);
+  await expect(entries).toHaveCount(4);
+});
+
 test("no more tickets run at once than chosen", async ({ page }) => {
   const { canvas, details } = await reachMap(page);
   await details.getByRole("combobox", { name: "Running at once" }).click();

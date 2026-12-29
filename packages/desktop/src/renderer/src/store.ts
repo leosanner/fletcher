@@ -18,6 +18,7 @@ import {
   examplePlanningModel,
   exampleReply,
   exampleRuns,
+  isAsking,
   isUnderWay,
   type Model,
   type PermissionRequest,
@@ -90,6 +91,11 @@ type AppState = {
   /** When each replayed session was first looked at, by run and ticket. */
   replayStarts: Record<string, number>;
   startReplay: (key: string) => void;
+  /**
+   * How far the replay of a session had come when its ticket asked for a
+   * permission. It waits there until answered.
+   */
+  replayHolds: Record<string, number>;
   /** How far the replay of a session had come when it was stopped. */
   replayStops: Record<string, number>;
   stopTicket: (runId: string, number: number) => void;
@@ -164,9 +170,45 @@ export const ticketKey = (runId: string, number: number) =>
 export const replayKey = (runId: string, ticket: Ticket) =>
   `${ticketKey(runId, ticket.number)}/${ticket.work?.restarts ?? 0}`;
 
+/** How many milliseconds of the replay of a session under way have passed. */
+function replayed(replayStarts: Record<string, number>, key: string) {
+  const start = replayStarts[key];
+  return start === undefined ? undefined : Date.now() - start;
+}
+
+/**
+ * Where the replay of a session that asks for a permission waits. One never
+ * looked at got as far as the work on its ticket did.
+ */
+export const heldAt = (
+  replayHolds: Record<string, number>,
+  key: string,
+  ticket: Ticket,
+) => replayHolds[key] ?? (ticket.work?.seconds ?? 0) * 1000;
+
+/** Holds the replays of the sessions that have just asked for a permission. */
+function holdReplays(
+  { runs, replayStarts, replayHolds }: AppState,
+  next: Run[],
+) {
+  const holds = { ...replayHolds };
+  for (const run of next) {
+    const before = runs.find((one) => one.id === run.id)?.tickets ?? [];
+    for (const ticket of run.tickets.filter(isAsking)) {
+      const was = before.find((one) => one.number === ticket.number);
+      if (was && isAsking(was)) continue;
+      const key = replayKey(run.id, ticket);
+      holds[key] = heldAt({}, key, ticket);
+      const passed = replayed(replayStarts, key);
+      if (passed !== undefined) holds[key] = passed;
+    }
+  }
+  return holds;
+}
+
 /** Notes where the replays of the sessions that are ended here stop. */
 function stopReplays(
-  { runs, replayStarts, replayStops }: AppState,
+  { runs, replayStarts, replayHolds, replayStops }: AppState,
   runId: string,
   ends: (ticket: Ticket) => boolean,
 ) {
@@ -175,12 +217,10 @@ function stopReplays(
   // One that is over, or was stopped before, keeps what it has.
   for (const ticket of tickets.filter(isUnderWay).filter(ends)) {
     const key = replayKey(runId, ticket);
-    const start = replayStarts[key];
     // Never looked at, it got as far as the work on it did.
-    stops[key] =
-      start === undefined
-        ? (ticket.work?.seconds ?? 0) * 1000
-        : Date.now() - start;
+    stops[key] = isAsking(ticket)
+      ? heldAt(replayHolds, key, ticket)
+      : (replayed(replayStarts, key) ?? (ticket.work?.seconds ?? 0) * 1000);
   }
   return stops;
 }
@@ -223,6 +263,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         ? {}
         : { replayStarts: { ...state.replayStarts, [key]: Date.now() } },
     ),
+  replayHolds: {},
   replayStops: {},
   stopTicket: (runId, number) =>
     set((state) => ({
@@ -384,14 +425,27 @@ export const useAppStore = create<AppState>()((set, get) => ({
       showResult: true,
     })),
   answerPermission: (runId, number, chosen) =>
-    set((state) => ({
-      runs: updateRun(state.runs, runId, (run) =>
-        exampleReply(answerPermission(run, number, chosen)),
-      ),
-      movingRuns: withMoving(state.movingRuns, runId),
-      // The buttons go, so the focus needs somewhere to be.
-      showResult: true,
-    })),
+    set((state) => {
+      const ticket = state.runs
+        .find((run) => run.id === runId)
+        ?.tickets.find((one) => one.number === number);
+      // The replay goes on from where it waited.
+      let { replayStarts } = state;
+      if (ticket && isAsking(ticket)) {
+        const key = replayKey(runId, ticket);
+        const held = heldAt(state.replayHolds, key, ticket);
+        replayStarts = { ...replayStarts, [key]: Date.now() - held };
+      }
+      return {
+        replayStarts,
+        runs: updateRun(state.runs, runId, (run) =>
+          exampleReply(answerPermission(run, number, chosen)),
+        ),
+        movingRuns: withMoving(state.movingRuns, runId),
+        // The buttons go, so the focus needs somewhere to be.
+        showResult: true,
+      };
+    }),
   movingRuns: [],
   tick: () =>
     set((state) => {
@@ -399,7 +453,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         state.movingRuns.includes(run.id) ? exampleMoment(run) : run,
       );
       return runs.some((run, index) => run !== state.runs[index])
-        ? { runs }
+        ? { runs, replayHolds: holdReplays(state, runs) }
         : {};
     }),
   jumps: 0,

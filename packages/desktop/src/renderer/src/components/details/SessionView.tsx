@@ -1,4 +1,5 @@
 import {
+  isAsking,
   isUnderWay,
   type PermissionRequest,
   type Recording,
@@ -7,7 +8,7 @@ import {
   type Ticket,
 } from "@fletcher/core";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { replayKey, useAppStore } from "../../store";
+import { heldAt, replayKey, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { StatusMark } from "../StatusMark";
 import { FactValue, tokensFact } from "./facts";
@@ -25,6 +26,7 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
   const stop = useAppStore((state) => state.stopTicket);
   const key = replayKey(run.id, ticket);
   const stoppedAt = useAppStore((state) => state.replayStops[key]);
+  const replayHolds = useAppStore((state) => state.replayHolds);
   const { permission, model, problem } = ticket;
   if (problem?.kind === "session-error") {
     return <SessionError run={run} ticket={ticket} problem={problem} />;
@@ -47,9 +49,11 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
       </>
     );
   }
-  // Only a session still going on is replayed, asking or not. The recording
-  // holds no request of its own, so that one stays below what has arrived.
-  const replaying = underWay ? key : null;
+  // Only a session still going on is replayed, and it waits while it asks. The
+  // recording holds no request of its own, so that one stays below what has
+  // arrived.
+  const asking = isAsking(ticket);
+  const replaying = underWay && !asking ? key : null;
   const tokens = tokensFact(ticket.work.tokens);
 
   return (
@@ -58,6 +62,7 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
         replayKey={replaying}
         recording={recording}
         stoppedAt={problem?.kind === "stopped" ? stoppedAt : undefined}
+        heldAt={asking ? heldAt(replayHolds, key, ticket) : undefined}
       >
         {permission && (
           <PermissionEntry
@@ -112,12 +117,15 @@ function Session({
   replayKey,
   recording,
   stoppedAt,
+  heldAt,
   children,
 }: {
   replayKey: string | null;
   recording: Recording;
   /** Where the developer ended it, if they did. */
   stoppedAt: number | undefined;
+  /** Where it waits for an answer, if it does. */
+  heldAt: number | undefined;
   /** What stays below the recording. */
   children: ReactNode;
 }) {
@@ -144,7 +152,7 @@ function Session({
       <SessionEntries
         entries={sessionAt(
           recording,
-          stoppedAt ?? elapsed,
+          stoppedAt ?? heldAt ?? elapsed,
           stoppedAt !== undefined,
         )}
       />
