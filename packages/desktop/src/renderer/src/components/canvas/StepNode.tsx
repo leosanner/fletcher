@@ -2,6 +2,7 @@ import type { Step } from "@fletcher/core";
 import type { Node, NodeProps } from "@xyflow/react";
 import { StatusIcon } from "../StatusIcon";
 import { statusWords } from "../status";
+import { SelectButton } from "./SelectButton";
 
 export type StepNodeType = Node<{ step: Step; last: boolean }, "step">;
 
@@ -15,17 +16,25 @@ export function StepNode({ data: { step, last } }: NodeProps<StepNodeType>) {
   const muted = step.status === "blocked" || step.status === "skipped";
 
   return (
-    <div className="flex gap-3 py-1.5 whitespace-nowrap">
-      <div className="pt-1">
-        <StatusIcon status={step.status} />
-      </div>
-      <div className="flex flex-col gap-px">
-        <span className={`text-title ${muted ? "text-text-muted" : ""}`}>
-          {step.name}
-        </span>
-        <span className="font-mono text-mono-small text-text-muted">
-          {describe(step)}
-        </span>
+    <div className="whitespace-nowrap">
+      {/* Under the words, so that its background marks the selected step. */}
+      <SelectButton
+        item={{ kind: "step", name: step.name }}
+        label={step.name}
+        className="-top-0.75 -left-3 h-13 w-45 aria-pressed:bg-bg-raised"
+      />
+      <div className="pointer-events-none relative flex gap-3 py-1.5">
+        <div className="pt-1">
+          <StatusIcon status={step.status} />
+        </div>
+        <div className="flex flex-col gap-px">
+          <span className={`text-title ${muted ? "text-text-muted" : ""}`}>
+            {step.name}
+          </span>
+          <span className="font-mono text-mono-small text-text-muted">
+            {describe(step)}
+          </span>
+        </div>
       </div>
       {/* The line to the next step, from under this icon. */}
       {!last && (

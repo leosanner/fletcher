@@ -16,6 +16,9 @@ const orchestrator = { y: 36, height: 18 };
 /** What never changes about a node: it is only looked at. */
 const fixed = { draggable: false, connectable: false, selectable: false };
 
+/** React Flow would otherwise let no click reach a node it cannot select. */
+const clickable = { pointerEvents: "all" as const };
+
 /** "Implementation" counts its tickets; the other steps say what they have. */
 function withProgress(run: Run) {
   const done = run.tickets.filter((ticket) => ticket.status === "done").length;
@@ -40,6 +43,7 @@ export function canvasParts(run: Run): {
       ...fixed,
       id: step.name,
       type: "step",
+      style: clickable,
       position: { x: steps.x, y: steps.y + index * steps.pitch },
       width: steps.width,
       height: steps.height,
@@ -65,6 +69,7 @@ export function canvasParts(run: Run): {
       ...fixed,
       id: String(ticket.number),
       type: "ticket",
+      style: clickable,
       position: { x: left + (place?.x ?? 0), y: map.y + (place?.y ?? 0) },
       width: card.width,
       height: card.height,

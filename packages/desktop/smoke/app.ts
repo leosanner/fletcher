@@ -3,6 +3,7 @@ import {
   _electron,
   test as base,
   type ElectronApplication,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -35,3 +36,10 @@ export const openRepository = (page: Page) =>
     .getByRole("main")
     .getByRole("button", { name: "Open repository" })
     .click();
+
+/** Where something is on the screen. */
+export const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("It is not on the screen");
+  return box;
+};

@@ -17,6 +17,25 @@ export type Step = {
 
 export type Model = { provider: "Claude" | "Codex"; name: string };
 
+/** Tokens a ticket used. A provider that sends none is never counted as zero. */
+export type Tokens =
+  | number
+  /** A provider sends them when the turn ends. */
+  | "after-turn"
+  /** It ended without sending them. The reason is a sentence for the developer. */
+  | { notReported: string };
+
+/** What there is to show of the work on a ticket, once it has started. */
+export type TicketWork = {
+  attempt: number;
+  commits: number;
+  tokens: Tokens;
+  /** `notReported` says what the provider does not tell about them. */
+  subagents?: { count: number; notReported?: string };
+  /** The orchestrator's judgment. Absent until it judges. */
+  verdict?: "Accepted" | "Rejected";
+};
+
 export type Ticket = {
   number: number;
   title: string;
@@ -24,8 +43,11 @@ export type Ticket = {
   /** The numbers of the tickets that block it, done or not. */
   blockedBy: number[];
   model: Model;
+  whatToBuild: string;
   /** How long it has been worked on. Absent until it starts. */
   seconds?: number;
+  /** Absent until it starts. */
+  work?: TicketWork;
 };
 
 export type Run = {

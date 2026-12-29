@@ -1,17 +1,11 @@
-import { expect, type Locator, type Page } from "@playwright/test";
-import { openRepository, test } from "./app";
+import { expect, type Page } from "@playwright/test";
+import { boxOf, openRepository, test } from "./app";
 
 /** Opens the example project, which shows its first run. */
 async function openRun(page: Page) {
   await openRepository(page);
   return page.getByRole("region", { name: "Canvas" });
 }
-
-const boxOf = async (locator: Locator) => {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("It is not on the screen");
-  return box;
-};
 
 test("an example run shows its steps with their status", async ({ page }) => {
   const canvas = await openRun(page);

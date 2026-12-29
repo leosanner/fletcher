@@ -19,6 +19,7 @@ function run(implementation: Status, ...tickets: Status[]): Run {
     tickets: tickets.map((status, index) => ({
       number: index + 1,
       title: "A ticket",
+      whatToBuild: "Something",
       status,
       blockedBy: [],
       model: { provider: "Claude", name: "Sonnet" },

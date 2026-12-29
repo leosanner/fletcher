@@ -1,7 +1,7 @@
-import { Canvas } from "./components/Canvas";
 import { FirstOpen } from "./components/FirstOpen";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
+import { WorkArea } from "./components/WorkArea";
 import { useAppStore } from "./store";
 
 export function App() {
@@ -16,7 +16,7 @@ export function App() {
         {run && <TopBar run={run} />}
         <main className="flex min-h-0 flex-1 flex-col overflow-auto">
           {/* Each run starts from its own view of the canvas. */}
-          {run ? <Canvas key={run.id} run={run} /> : <FirstOpen />}
+          {run ? <WorkArea key={run.id} run={run} /> : <FirstOpen />}
         </main>
       </div>
     </div>

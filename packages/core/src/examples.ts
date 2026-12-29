@@ -49,6 +49,9 @@ export const exampleRuns: Run[] = [
         blockedBy: [],
         model: sonnet,
         seconds: 544,
+        whatToBuild:
+          "A table for invites and the rules for who can create one.",
+        work: { attempt: 1, commits: 3, tokens: 48210, verdict: "Accepted" },
       },
       {
         number: 14,
@@ -57,6 +60,9 @@ export const exampleRuns: Run[] = [
         blockedBy: [13],
         model: sonnet,
         seconds: 372,
+        whatToBuild:
+          "Creating an invite sends an email with its link. A failed send is shown and can be sent again.",
+        work: { attempt: 1, commits: 1, tokens: "after-turn" },
       },
       {
         number: 15,
@@ -65,6 +71,9 @@ export const exampleRuns: Run[] = [
         blockedBy: [13],
         model: sonnet,
         seconds: 220,
+        whatToBuild:
+          "Opening an invite link shows who invited you and lets you join the team. An expired link explains what to do next.",
+        work: { attempt: 1, commits: 2, tokens: "after-turn" },
       },
       {
         number: 16,
@@ -72,6 +81,8 @@ export const exampleRuns: Run[] = [
         status: "blocked",
         blockedBy: [14, 15],
         model: sonnet,
+        whatToBuild:
+          "Settings lists the pending invites, with who sent each and when it expires.",
       },
       {
         number: 17,
@@ -79,6 +90,7 @@ export const exampleRuns: Run[] = [
         status: "blocked",
         blockedBy: [14],
         model: sonnet,
+        whatToBuild: "A pending invite can be sent again or withdrawn.",
       },
     ],
   },
@@ -99,6 +111,22 @@ export const exampleRuns: Run[] = [
         blockedBy: [],
         model: codex,
         seconds: 700,
+        whatToBuild:
+          "Let the developer choose which columns go into the export.",
+        work: {
+          attempt: 1,
+          commits: 3,
+          tokens: {
+            notReported:
+              "You stopped one turn, and Codex reports no tokens for a stopped turn.",
+          },
+          subagents: {
+            count: 1,
+            notReported:
+              "It also shows that a subagent ran, but not what it did.",
+          },
+          verdict: "Accepted",
+        },
       },
       {
         number: 22,
@@ -107,6 +135,8 @@ export const exampleRuns: Run[] = [
         blockedBy: [21],
         model: codex,
         seconds: 242,
+        whatToBuild: "Turn the chosen columns and rows into a CSV file.",
+        work: { attempt: 1, commits: 1, tokens: "after-turn" },
       },
       {
         number: 23,
@@ -114,6 +144,7 @@ export const exampleRuns: Run[] = [
         status: "blocked",
         blockedBy: [22],
         model: codex,
+        whatToBuild: "A button on the list that downloads the export.",
       },
     ],
   },
@@ -134,6 +165,8 @@ export const exampleRuns: Run[] = [
         blockedBy: [],
         model: sonnet,
         seconds: 611,
+        whatToBuild: "A table that compares what each plan includes.",
+        work: { attempt: 1, commits: 2, tokens: 39540, verdict: "Accepted" },
       },
       {
         number: 32,
@@ -142,6 +175,9 @@ export const exampleRuns: Run[] = [
         blockedBy: [31],
         model: sonnet,
         seconds: 1328,
+        whatToBuild:
+          "A switch between yearly and monthly prices, showing what a year saves.",
+        work: { attempt: 2, commits: 4, tokens: 91877, verdict: "Rejected" },
       },
       {
         number: 33,
@@ -149,6 +185,7 @@ export const exampleRuns: Run[] = [
         status: "blocked",
         blockedBy: [32],
         model: sonnet,
+        whatToBuild: "The home page links to the pricing page from its header.",
       },
       // Unrelated to the failed ticket, so it keeps running.
       {
@@ -158,6 +195,9 @@ export const exampleRuns: Run[] = [
         blockedBy: [31],
         model: sonnet,
         seconds: 1231,
+        whatToBuild:
+          "The questions people ask before paying, each with a short answer.",
+        work: { attempt: 1, commits: 2, tokens: "after-turn" },
       },
     ],
   },
@@ -178,6 +218,16 @@ export const exampleRuns: Run[] = [
         blockedBy: [],
         model: sonnet,
         seconds: 95,
+        whatToBuild:
+          "A form for name, email and message that says what is missing before sending.",
+        work: {
+          attempt: 1,
+          commits: 0,
+          tokens: {
+            notReported:
+              "The session ended with an error, and no usage came with it.",
+          },
+        },
       },
       {
         number: 42,
@@ -185,6 +235,8 @@ export const exampleRuns: Run[] = [
         status: "blocked",
         blockedBy: [41],
         model: sonnet,
+        whatToBuild:
+          "Send the message to the site's inbox and confirm that it left.",
       },
     ],
   },

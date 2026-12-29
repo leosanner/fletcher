@@ -1,10 +1,24 @@
 import type { Run } from "@fletcher/core";
-import { ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import { type KeyboardEvent, useMemo } from "react";
+import {
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  useReactFlowStoreApi,
+  useViewportStore,
+} from "@xyflow/react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type Ref,
+  useCallback,
+  useEffect,
+  useMemo,
+} from "react";
+import { selectionId, useAppStore } from "../store";
 import { Button } from "./Button";
 import { LinkEdge } from "./canvas/LinkEdge";
 import { OrchestratorNode } from "./canvas/OrchestratorNode";
-import { canvasParts } from "./canvas/parts";
+import { type CanvasNode, canvasParts } from "./canvas/parts";
 import { StepNode } from "./canvas/StepNode";
 import { TicketNode } from "./canvas/TicketNode";
 
@@ -24,20 +38,58 @@ const arrows: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 };
 const zoom = { min: 0.1, max: 2 };
+/** How close to the edge of the canvas something brought into view may end. */
+const margin = 24;
+
+/** How far to move so that `start` to `end` lies within `0` to `length`. */
+function shift(start: number, end: number, length: number) {
+  if (start >= 0 && end <= length) return 0;
+  // What does not fit shows its start.
+  return Math.max(margin - start, Math.min(0, length - margin - end));
+}
 
 /** The picture of a run: its steps, its orchestrator and its ticket map. */
-export function Canvas({ run }: { run: Run }) {
+export function Canvas(props: { run: Run; ref: Ref<HTMLElement> }) {
   return (
     <ReactFlowProvider>
-      <RunCanvas run={run} />
+      <RunCanvas {...props} />
     </ReactFlowProvider>
   );
 }
 
-function RunCanvas({ run }: { run: Run }) {
+function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
   const flow = useReactFlow();
-  const { nodes, edges } = useMemo(() => canvasParts(run), [run]);
+  const parts = useMemo(() => canvasParts(run), [run]);
+  const expanded = useAppStore((state) => state.detailsExpanded);
+  // Expanded details leave room for the steps alone.
+  const { nodes, edges } = useMemo(
+    () =>
+      expanded
+        ? {
+            nodes: parts.nodes.filter((node) => node.type === "step"),
+            edges: [],
+          }
+        : parts,
+    [parts, expanded],
+  );
+  useStepsInView(expanded);
+  const reveal = useReveal(parts.nodes);
+  const selected = useAppStore((state) =>
+    state.selection ? selectionId(state.selection) : null,
+  );
+  const width = useViewportStore((state) => state.width);
+  // The details take room from the canvas, which may hide what they are about.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new width is why to look again.
+  useEffect(() => {
+    if (selected) reveal(selected);
+  }, [selected, width, reveal]);
   const fit = () => flow.fitView({ padding: "24px", maxZoom: 1 });
+
+  // Tab may reach a part of the run that is out of view.
+  const onFocus = (event: FocusEvent) => {
+    const item = event.target.getAttribute("data-canvas-item");
+    if (item && event.target.matches(":focus-visible")) reveal(item);
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     // The buttons on the canvas keep their own keys.
@@ -60,39 +112,46 @@ function RunCanvas({ run }: { run: Run }) {
 
   return (
     <section
+      ref={ref}
       aria-label="Canvas"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: it takes the keys that pan and zoom.
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="relative min-h-0 flex-1 focus-visible:-outline-offset-1"
+      onFocus={onFocus}
+      className={`relative min-h-0 focus-visible:-outline-offset-1 ${
+        expanded ? "w-53 shrink-0" : "min-w-0 flex-1"
+      }`}
     >
-      {/* Before the flow, so that Tab reaches them before its attribution. */}
-      <div className="absolute bottom-4 left-4 z-10 flex gap-2">
-        <Button
-          variant="outlined"
-          aria-label="Zoom out"
-          className="bg-bg-base"
-          onClick={() => flow.zoomOut()}
-        >
-          −
-        </Button>
-        <Button
-          variant="outlined"
-          aria-label="Zoom in"
-          className="bg-bg-base"
-          onClick={() => flow.zoomIn()}
-        >
-          +
-        </Button>
-        <Button
-          variant="outlined"
-          aria-label="Fit the run"
-          className="bg-bg-base"
-          onClick={fit}
-        >
-          Fit
-        </Button>
-      </div>
+      {/* Before the flow, so that Tab reaches them before its attribution.
+          The column left beside expanded details has no room for them. */}
+      {!expanded && (
+        <div className="absolute bottom-4 left-4 z-10 flex gap-2">
+          <Button
+            variant="outlined"
+            aria-label="Zoom out"
+            className="bg-bg-base"
+            onClick={() => flow.zoomOut()}
+          >
+            −
+          </Button>
+          <Button
+            variant="outlined"
+            aria-label="Zoom in"
+            className="bg-bg-base"
+            onClick={() => flow.zoomIn()}
+          >
+            +
+          </Button>
+          <Button
+            variant="outlined"
+            aria-label="Fit the run"
+            className="bg-bg-base"
+            onClick={fit}
+          >
+            Fit
+          </Button>
+        </div>
+      )}
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -111,4 +170,40 @@ function RunCanvas({ run }: { run: Run }) {
       />
     </section>
   );
+}
+
+/** Pans, as little as it takes, until all of a node is on the canvas. */
+function useReveal(nodes: CanvasNode[]) {
+  const flow = useReactFlow();
+  const { viewportStore } = useReactFlowStoreApi();
+
+  return useCallback(
+    (id: string) => {
+      const node = nodes.find((one) => one.id === id);
+      // Expanded, the steps stay where they are and nothing else is drawn.
+      if (!node || useAppStore.getState().detailsExpanded) return;
+      const view = flow.getViewport();
+      const { width, height } = viewportStore.getState();
+      const left = view.x + node.position.x * view.zoom;
+      const top = view.y + node.position.y * view.zoom;
+      const x = shift(left, left + (node.width ?? 0) * view.zoom, width);
+      const y = shift(top, top + (node.height ?? 0) * view.zoom, height);
+      if (x || y) flow.setViewport({ ...view, x: view.x + x, y: view.y + y });
+    },
+    [nodes, flow, viewportStore],
+  );
+}
+
+/** Keeps the steps in place while expanded, then returns to the view left. */
+function useStepsInView(expanded: boolean) {
+  const flow = useReactFlow();
+
+  useEffect(() => {
+    if (!expanded) return;
+    const left = flow.getViewport();
+    flow.setViewport({ x: 0, y: 0, zoom: 1 });
+    return () => {
+      flow.setViewport(left);
+    };
+  }, [expanded, flow]);
 }

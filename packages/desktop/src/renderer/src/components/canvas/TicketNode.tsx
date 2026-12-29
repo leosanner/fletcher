@@ -3,6 +3,7 @@ import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { StatusIcon } from "../StatusIcon";
 import { statusWords } from "../status";
 import { duration, modelName } from "./format";
+import { SelectButton, useIsSelected } from "./SelectButton";
 
 export type TicketNodeType = Node<
   { ticket: Ticket; openBlockers: number[] },
@@ -14,14 +15,14 @@ export function TicketNode({
 }: NodeProps<TicketNodeType>) {
   const waiting = ticket.status === "waiting";
   const blocked = ticket.status === "blocked";
+  const item = { kind: "ticket" as const, number: ticket.number };
+  const selected = useIsSelected(item);
 
   return (
     <div
       className={`flex size-full flex-col gap-2 border px-3.5 pt-3 pb-3.5 ${
-        waiting
-          ? "border-status-waiting bg-bg-raised"
-          : "border-border-hairline bg-bg-base"
-      }`}
+        waiting ? "border-status-waiting" : "border-border-hairline"
+      } ${waiting || selected ? "bg-bg-raised" : "bg-bg-base"}`}
     >
       {/* React Flow draws a link only between handles. Nothing is connected by hand. */}
       <Handle
@@ -59,6 +60,11 @@ export function TicketNode({
         position={Position.Bottom}
         isConnectable={false}
         className="invisible"
+      />
+      <SelectButton
+        item={item}
+        label={`#${ticket.number}`}
+        className="inset-0"
       />
     </div>
   );
