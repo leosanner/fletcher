@@ -71,7 +71,7 @@ const restarted = (work: TicketWork, attempt: number): TicketWork => ({
   restarts: (work.restarts ?? 0) + 1,
 });
 
-/** Starts the automatic retry of each rejected attempt. */
+/** Starts the second attempt, without asking, of each ticket rejected once. */
 export function startNextAttempts(run: Run): Run {
   const rejected = (ticket: Ticket) =>
     ticket.status === "failed" && !ticket.problem && ticket.work;
