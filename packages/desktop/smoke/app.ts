@@ -3,6 +3,7 @@ import {
   _electron,
   test as base,
   type ElectronApplication,
+  type Page,
 } from "@playwright/test";
 
 /** The built app, launched afresh for each test, and its window's page. */
@@ -22,3 +23,10 @@ export const test = base.extend<{ app: ElectronApplication }>({
     await use(await app.firstWindow());
   },
 });
+
+/** Opens the example project from the first screen. */
+export const openRepository = (page: Page) =>
+  page
+    .getByRole("main")
+    .getByRole("button", { name: "Open repository" })
+    .click();

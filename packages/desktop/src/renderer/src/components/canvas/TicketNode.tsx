@@ -1,0 +1,65 @@
+import type { Ticket } from "@fletcher/core";
+import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
+import { StatusIcon } from "../StatusIcon";
+import { statusWords } from "../status";
+import { duration, modelName } from "./format";
+
+export type TicketNodeType = Node<
+  { ticket: Ticket; openBlockers: number[] },
+  "ticket"
+>;
+
+export function TicketNode({
+  data: { ticket, openBlockers },
+}: NodeProps<TicketNodeType>) {
+  const waiting = ticket.status === "waiting";
+  const blocked = ticket.status === "blocked";
+
+  return (
+    <div
+      className={`flex size-full flex-col gap-2 border px-3.5 pt-3 pb-3.5 ${
+        waiting
+          ? "border-status-waiting bg-bg-raised"
+          : "border-border-hairline bg-bg-base"
+      }`}
+    >
+      {/* React Flow draws a link only between handles. Nothing is connected by hand. */}
+      <Handle
+        type="target"
+        position={Position.Top}
+        isConnectable={false}
+        className="invisible"
+      />
+      <div className="flex items-center gap-1.75 whitespace-nowrap font-mono text-mono-small text-text-muted">
+        <StatusIcon status={ticket.status} />
+        <span className={`mr-auto ${waiting ? "text-status-waiting" : ""}`}>
+          {statusWords[ticket.status]}
+        </span>
+        {blocked && openBlockers.length > 0 && (
+          <span className="truncate">
+            by {openBlockers.map((number) => `#${number}`).join(", ")}
+          </span>
+        )}
+        {!blocked && ticket.seconds !== undefined && (
+          <span>{duration(ticket.seconds)}</span>
+        )}
+      </div>
+      <span
+        title={ticket.title}
+        className={`truncate text-title ${blocked ? "text-text-muted" : ""}`}
+      >
+        {ticket.title}
+      </span>
+      <div className="flex gap-2.5 whitespace-nowrap font-mono text-mono-small text-text-muted">
+        <span>#{ticket.number}</span>
+        <span className="truncate">{modelName(ticket.model)}</span>
+      </div>
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        isConnectable={false}
+        className="invisible"
+      />
+    </div>
+  );
+}

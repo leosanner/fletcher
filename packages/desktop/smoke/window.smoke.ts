@@ -1,14 +1,7 @@
 // The functions passed to `page.evaluate` run in the page.
 /// <reference lib="dom" />
-import { expect, type Page } from "@playwright/test";
-import { test } from "./app";
-
-/** Opens the example project from the first screen. */
-const openRepository = (page: Page) =>
-  page
-    .getByRole("main")
-    .getByRole("button", { name: "Open repository" })
-    .click();
+import { expect } from "@playwright/test";
+import { openRepository, test } from "./app";
 
 test("the built app opens a window showing the first screen", async ({
   app,

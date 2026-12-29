@@ -3,8 +3,7 @@ import logo from "../assets/logo.svg";
 import { useAppStore } from "../store";
 import { Button } from "./Button";
 import { StatusMark } from "./StatusMark";
-
-const activityWords = { waiting: "Waiting for you", running: "Running" };
+import { statusWords } from "./status";
 
 export function Sidebar() {
   const projectOpen = useAppStore((state) => state.selectedRunId !== null);
@@ -92,7 +91,7 @@ function RunLink({ run }: { run: Run }) {
       type="button"
       aria-current={selected}
       // The design marks a run with a color alone; hovering gives the word.
-      title={activity === "idle" ? undefined : activityWords[activity]}
+      title={activity === "idle" ? undefined : statusWords[activity]}
       onClick={() => selectRun(run.id)}
       className={`flex w-full items-center gap-2 px-2 py-1.5 text-left ${
         selected ? "bg-bg-raised text-text-primary" : "text-text-muted"
@@ -101,7 +100,7 @@ function RunLink({ run }: { run: Run }) {
       <span className="mr-auto truncate">{run.title}</span>
       {activity !== "idle" && (
         <>
-          <span className="sr-only">{activityWords[activity]}</span>
+          <span className="sr-only">{statusWords[activity]}</span>
           <StatusMark status={activity} />
         </>
       )}

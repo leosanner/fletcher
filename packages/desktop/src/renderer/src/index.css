@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@xyflow/react/dist/base.css";
 @import "@fontsource/ibm-plex-sans/400.css";
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
@@ -69,4 +70,15 @@
     outline: 1px solid var(--color-border-strong);
     outline-offset: 2px;
   }
+}
+
+/* React Flow asks for its attribution to stay; this only quiets it. */
+.react-flow {
+  color-scheme: dark;
+  --xy-background-color: var(--color-bg-base);
+  --xy-attribution-background-color: transparent;
+}
+
+.react-flow__attribution a {
+  @apply font-mono text-mono-small text-text-muted;
 }

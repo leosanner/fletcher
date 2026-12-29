@@ -15,6 +15,9 @@ function createWindow() {
     },
   });
 
+  // Links, such as the canvas's attribution, must not open windows.
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+
   // Set by `electron-vite dev`; a build loads the page from disk.
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   if (devServerUrl) {

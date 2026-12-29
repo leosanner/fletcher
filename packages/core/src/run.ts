@@ -11,12 +11,21 @@ export type Status =
 export type Step = {
   name: "Questions" | "PRD" | "Tickets" | "Implementation" | "Document" | "PR";
   status: Status;
+  /** What the step has to show for itself, such as "9 answered". */
+  summary?: string;
 };
+
+export type Model = { provider: "Claude" | "Codex"; name: string };
 
 export type Ticket = {
   number: number;
   title: string;
   status: Status;
+  /** The numbers of the tickets that block it, done or not. */
+  blockedBy: number[];
+  model: Model;
+  /** How long it has been worked on. Absent until it starts. */
+  seconds?: number;
 };
 
 export type Run = {
@@ -25,9 +34,23 @@ export type Run = {
   title: string;
   branch: string;
   elapsedMinutes: number;
+  orchestrator: {
+    model: Model;
+    /** Its latest judgment of a ticket, such as "Accepted #13". */
+    verdict?: string;
+  };
   steps: Step[];
   tickets: Ticket[];
 };
+
+/** The numbers of the tickets a ticket still waits for. */
+export function openBlockers(run: Run, ticket: Ticket): number[] {
+  return ticket.blockedBy.filter((number) =>
+    run.tickets.some(
+      (other) => other.number === number && other.status !== "done",
+    ),
+  );
+}
 
 const stepsAndTickets = (run: Run) => [...run.steps, ...run.tickets];
 

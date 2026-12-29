@@ -1,3 +1,4 @@
+import { Canvas } from "./components/Canvas";
 import { FirstOpen } from "./components/FirstOpen";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
@@ -13,9 +14,9 @@ export function App() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         {run && <TopBar run={run} />}
-        {/* The work area of a run stays empty until the canvas. */}
         <main className="flex min-h-0 flex-1 flex-col overflow-auto">
-          {!run && <FirstOpen />}
+          {/* Each run starts from its own view of the canvas. */}
+          {run ? <Canvas key={run.id} run={run} /> : <FirstOpen />}
         </main>
       </div>
     </div>

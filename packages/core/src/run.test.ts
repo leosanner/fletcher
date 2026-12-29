@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { type Run, runActivity, type Status, waitingCount } from "./run";
+import {
+  openBlockers,
+  type Run,
+  runActivity,
+  type Status,
+  waitingCount,
+} from "./run";
 
 function run(implementation: Status, ...tickets: Status[]): Run {
   return {
@@ -8,11 +14,14 @@ function run(implementation: Status, ...tickets: Status[]): Run {
     title: "User invites",
     branch: "feat/user-invites",
     elapsedMinutes: 1,
+    orchestrator: { model: { provider: "Claude", name: "Opus" } },
     steps: [{ name: "Implementation", status: implementation }],
     tickets: tickets.map((status, index) => ({
       number: index + 1,
       title: "A ticket",
       status,
+      blockedBy: [],
+      model: { provider: "Claude", name: "Sonnet" },
     })),
   };
 }
@@ -26,4 +35,10 @@ test("a run waits for the developer even while other tickets run", () => {
 test("a run with nothing waiting is running or idle", () => {
   expect(runActivity(run("running", "done", "blocked"))).toBe("running");
   expect(runActivity(run("done", "done", "skipped"))).toBe("idle");
+});
+
+test("a ticket waits only for the blockers that are not done", () => {
+  const map = run("running", "done", "running", "blocked");
+  const ticket = { ...map.tickets[2], blockedBy: [1, 2] };
+  expect(openBlockers(map, ticket)).toEqual([2]);
 });
