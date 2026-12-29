@@ -1,5 +1,5 @@
 import {
-  isAsking,
+  isUnderWay,
   type PermissionRequest,
   type Recording,
   type Run,
@@ -7,7 +7,7 @@ import {
   type Ticket,
 } from "@fletcher/core";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { ticketKey, useAppStore } from "../../store";
+import { replayKey, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { StatusMark } from "../StatusMark";
 import { FactValue, tokensFact } from "./facts";
@@ -23,13 +23,13 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
     name ? state.recordings.get(name) : undefined,
   );
   const stop = useAppStore((state) => state.stopTicket);
-  const key = ticketKey(run.id, ticket.number);
+  const key = replayKey(run.id, ticket);
   const stoppedAt = useAppStore((state) => state.replayStops[key]);
   const { permission, model, problem } = ticket;
   if (problem?.kind === "session-error") {
     return <SessionError run={run} ticket={ticket} problem={problem} />;
   }
-  const underWay = ticket.status === "running" || isAsking(ticket);
+  const underWay = isUnderWay(ticket);
   const stopButton = underWay && (
     <Button
       variant="outlined"
@@ -49,13 +49,13 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
   }
   // Only a session still going on is replayed, asking or not. The recording
   // holds no request of its own, so that one stays below what has arrived.
-  const replayKey = underWay ? key : null;
+  const replaying = underWay ? key : null;
   const tokens = tokensFact(ticket.work.tokens);
 
   return (
     <>
       <Session
-        replayKey={replayKey}
+        replayKey={replaying}
         recording={recording}
         stoppedAt={problem?.kind === "stopped" ? stoppedAt : undefined}
       >

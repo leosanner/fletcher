@@ -17,6 +17,8 @@ export const statusWords: Record<Status, string> = {
 
 /** The word for a ticket's status, which says why it is not worked on. */
 export function ticketWord({ status, problem, work }: Ticket) {
+  // Tried again, with every place taken.
+  if (status === "blocked" && work) return "Queued";
   if (!problem) return statusWords[status];
   if (problem.kind === "stopped") return "Stopped";
   if (problem.kind === "session-error") return "Session error";

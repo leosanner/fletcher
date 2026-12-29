@@ -3,7 +3,10 @@ export type Status =
   | "running"
   /** Waiting for the developer. */
   | "waiting"
-  /** A rejected attempt, before the automatic retry. */
+  /**
+   * A rejected attempt, before the automatic retry; or what a stopped run left
+   * unfinished.
+   */
   | "failed"
   | "blocked"
   | "skipped";
@@ -55,6 +58,8 @@ export type TicketWork = {
   rejections?: string[];
   /** What the developer wrote for the attempt under way. */
   note?: string;
+  /** How many sessions on it were started over. */
+  restarts?: number;
 };
 
 /** Why a ticket is not being worked on, until the developer decides. */
@@ -168,6 +173,10 @@ export type Run = {
 export const isAsking = ({ permission }: Pick<Ticket, "permission">) =>
   permission !== undefined && !permission.chosen;
 
+/** Whether a session on it is going on, asking for a permission or not. */
+export const isUnderWay = (ticket: Pick<Ticket, "status" | "permission">) =>
+  ticket.status === "running" || isAsking(ticket);
+
 /** A failed ticket is retried once. */
 export const maxAttempts = 2;
 
@@ -194,7 +203,6 @@ export type WaitingItem =
       title: string;
       /** It waits for its permission request to be answered. */
       permission: boolean;
-      problem?: Problem["kind"];
     };
 
 /** All of the run that waits for the developer: steps, then tickets by number. */
@@ -211,7 +219,6 @@ export function waitingItems(run: Run): WaitingItem[] {
         number: ticket.number,
         title: ticket.title,
         permission: isAsking(ticket),
-        ...(ticket.problem ? { problem: ticket.problem.kind } : {}),
       }),
     );
   return [...steps, ...tickets];

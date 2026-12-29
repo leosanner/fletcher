@@ -30,7 +30,7 @@ export function SessionError({
         <pre className="whitespace-pre-wrap break-words bg-bg-raised px-2.5 py-2 font-mono text-mono-small">
           {problem.message}
         </pre>
-        {!run.stopped && <Retry run={run} ticket={ticket} />}
+        {!run.stopped && <ModelChoice run={run} ticket={ticket} />}
       </section>
       <section className="flex flex-col gap-2.5 border-border-hairline border-t pt-5">
         <h3 className="text-label">Before the error</h3>
@@ -40,7 +40,7 @@ export function SessionError({
   );
 }
 
-function Retry({ run, ticket }: { run: Run; ticket: Ticket }) {
+function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
   const retry = useAppStore((state) => state.retryWithModel);
   const [name, setName] = useState(modelName(ticket.model));
   const id = useId();

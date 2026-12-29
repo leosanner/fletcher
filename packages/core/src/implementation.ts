@@ -1,7 +1,7 @@
 // What happens to a run's tickets while they are built: they start when their
 // blockers are done, ask for permissions, and are judged.
 import {
-  isAsking,
+  isUnderWay,
   openBlockers,
   type PermissionRequest,
   type Run,
@@ -24,10 +24,9 @@ export const withTicket = (
 
 /** Whether a session on it is under way, which takes one of the places. */
 const takesPlace = (ticket: Ticket) =>
-  ticket.status === "running" ||
+  isUnderWay(ticket) ||
   // Rejected, it is about to be retried.
-  (ticket.status === "failed" && !ticket.problem) ||
-  isAsking(ticket);
+  (ticket.status === "failed" && !ticket.problem);
 
 /**
  * The tickets that can start now: every blocker done, lowest number first, and

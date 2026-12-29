@@ -215,11 +215,14 @@ test("jumping brings an already open ticket back into view", async ({
   const ticket = canvas.getByRole("article", { name: /^#15 / });
   await counterOf(page).click();
   await expect(details).toContainText("Permission request");
+  // Jumping moves the focus there, which has to happen before it is moved on.
+  await expect(details.getByRole("heading", { level: 2 })).toBeFocused();
   await canvas.focus();
-  for (let press = 0; press < 15; press++) {
+  // As many presses as it takes: the view may still be settling.
+  await expect(async () => {
     await page.keyboard.press("ArrowRight");
-  }
-  await expect(ticket).not.toBeInViewport();
+    await expect(ticket).not.toBeInViewport({ timeout: 100 });
+  }).toPass();
   await counterOf(page).click();
   await expect(ticket).toBeInViewport({ ratio: 1 });
 });

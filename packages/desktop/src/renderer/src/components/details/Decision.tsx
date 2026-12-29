@@ -24,9 +24,9 @@ function consequences(run: Run, ticket: Ticket) {
 export function Decision({ run, ticket }: { run: Run; ticket: Ticket }) {
   const { number } = ticket;
   const note = useAppStore(
-    (state) => state.retryNotes[ticketKey(run.id, number)] ?? "",
+    (state) => state.attemptNotes[ticketKey(run.id, number)] ?? "",
   );
-  const write = useAppStore((state) => state.setRetryNote);
+  const write = useAppStore((state) => state.setAttemptNote);
   const tryAgain = useAppStore((state) => state.tryAgain);
   const id = useId();
 

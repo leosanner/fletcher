@@ -8,6 +8,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useRef, useState } from "react";
 import { useAppStore } from "../store";
 import { StatusMark } from "./StatusMark";
+import { ticketWord } from "./status";
 
 const approvals: Partial<Record<Step["name"], string>> = {
   Questions: "Answer the questions",
@@ -15,19 +16,14 @@ const approvals: Partial<Record<Step["name"], string>> = {
   Tickets: "Approve the ticket map",
 };
 
-const problemWords = {
-  rejected: "Failed twice",
-  stopped: "Stopped",
-  "session-error": "Session error",
-};
-
 /** What the list says of one thing that waits. */
-function describe(item: WaitingItem) {
+function describe(run: Run, item: WaitingItem) {
   if (item.kind === "step") return approvals[item.name] ?? item.name;
+  const ticket = run.tickets.find((one) => one.number === item.number);
   const why = item.permission
     ? " · Permission request"
-    : item.problem
-      ? ` · ${problemWords[item.problem]}`
+    : ticket?.problem
+      ? ` · ${ticketWord(ticket)}`
       : "";
   return `#${item.number} ${item.title}${why}`;
 }
@@ -79,14 +75,14 @@ export function WaitingCounter({ run }: { run: Run }) {
         >
           {items.map((item) => (
             <Menu.Item
-              key={describe(item)}
+              key={describe(run, item)}
               onSelect={() => {
                 chose.current = true;
                 jumpTo(item);
               }}
               className="cursor-pointer px-3 py-2 text-label data-highlighted:bg-border-hairline"
             >
-              {describe(item)}
+              {describe(run, item)}
             </Menu.Item>
           ))}
         </Menu.Content>

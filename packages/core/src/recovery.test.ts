@@ -94,7 +94,6 @@ test("the second rejection waits for the developer, and others go on", () => {
       number: 2,
       title: "Ticket 2",
       permission: false,
-      problem: "rejected",
     },
   ]);
   expect(retryRejected(run)).toBe(run);
@@ -104,7 +103,7 @@ test("trying again takes the note into a new attempt", () => {
   const run = tryAgain(failedTwice(underWay()), 2, "  Test it.  ");
   expect(run.tickets[1]).toMatchObject({
     status: "running",
-    work: { attempt: 3, note: "Test it." },
+    work: { attempt: 3, note: "Test it.", restarts: 2 },
   });
   expect(run.tickets[1].problem).toBeUndefined();
   // Rejected again, it is not retried on its own.

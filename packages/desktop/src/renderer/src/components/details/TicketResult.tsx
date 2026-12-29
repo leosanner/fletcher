@@ -28,12 +28,20 @@ type Subagents = NonNullable<TicketWork["subagents"]>;
 const attemptOf = (attempt: number) =>
   attempt > maxAttempts ? attempt : `${attempt} of ${maxAttempts}`;
 
-/** What a decision about a ticket goes by: what there is of its work. */
-const decisionFacts = ["Branch", "Commits", "Tokens"];
+const notStarted = "Not started";
+
+/** What there is of the work itself, which a decision goes by. */
+function workFacts(run: Run, ticket: Ticket): Fact[] {
+  const { work } = ticket;
+  return [
+    { label: "Branch", value: work ? ticketBranch(run, ticket) : notStarted },
+    { label: "Commits", value: work ? work.commits : notStarted },
+    work ? tokensFact(work.tokens) : { label: "Tokens", value: notStarted },
+  ];
+}
 
 function factsOf(run: Run, ticket: Ticket): Fact[] {
   const { model, work } = ticket;
-  const notStarted = "Not started";
   return [
     { label: "Model", value: modelName(model) },
     {
@@ -44,9 +52,7 @@ function factsOf(run: Run, ticket: Ticket): Fact[] {
       label: "Time",
       value: work ? duration(work.seconds) : notStarted,
     },
-    { label: "Branch", value: work ? ticketBranch(run, ticket) : notStarted },
-    { label: "Commits", value: work ? work.commits : notStarted },
-    work ? tokensFact(work.tokens) : { label: "Tokens", value: notStarted },
+    ...workFacts(run, ticket),
     ...(work?.subagents ? [subagentsFact(work.subagents)] : []),
     { label: "Verdict", value: work?.verdict ?? "Not judged yet" },
   ];
@@ -86,9 +92,7 @@ export function TicketResult({ run, ticket }: { run: Run; ticket: Ticket }) {
       >
         <FactList
           label="Facts"
-          facts={factsOf(run, ticket).filter(
-            (fact) => !deciding || decisionFacts.includes(fact.label),
-          )}
+          facts={(deciding ? workFacts : factsOf)(run, ticket)}
         />
       </div>
       {why && <Note title="Why some values are missing">{why}</Note>}

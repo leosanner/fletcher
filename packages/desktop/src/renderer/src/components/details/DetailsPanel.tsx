@@ -89,7 +89,7 @@ function Details({
           <span className="mr-auto flex gap-5">
             <span>{above}</span>
             {/* A session says whose it is. */}
-            {(tab === "session" || model?.always) && model && (
+            {(tab === "session" || model?.onResult) && model && (
               <span>{model.name}</span>
             )}
           </span>
@@ -147,7 +147,7 @@ function describe(run: Run, selection: Selection) {
       // A model that was not found is not named.
       name: error ? ticket.model.provider : modelName(ticket.model),
       // A decision is about the model too.
-      always: ticket.problem !== undefined,
+      onResult: ticket.problem !== undefined,
     },
     result: ticket ? <TicketResult run={run} ticket={ticket} /> : nothingYet,
     session: ticket ? <SessionView run={run} ticket={ticket} /> : <NoSession />,

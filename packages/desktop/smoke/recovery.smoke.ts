@@ -126,6 +126,24 @@ test("stopping the run ends its tickets and leaves it readable", async ({
   ).toBeHidden();
 });
 
+test("stopping the run leaves a stopped session where it was", async ({
+  page,
+}) => {
+  const { details, select } = await open(page, failed);
+  await select(34);
+  await details.getByRole("tab", { name: "Session" }).click();
+  const entries = details
+    .getByRole("list", { name: "Session entries" })
+    .getByRole("listitem");
+  // The subagent is called 2.4 seconds in, and more is said later.
+  await page.clock.runFor(3000);
+  await details.getByRole("button", { name: "Stop this ticket" }).click();
+  await page.clock.runFor(30_000);
+  await details.getByRole("button", { name: "Stop run" }).click();
+  await details.getByRole("tab", { name: "Session" }).click();
+  await expect(entries).toHaveCount(1);
+});
+
 test("a session error is retried with another model", async ({ page }) => {
   const { details, ticket, select } = await open(page, errored);
   await expect(ticket(41)).toContainText("Session error");

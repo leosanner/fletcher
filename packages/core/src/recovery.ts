@@ -8,6 +8,7 @@ import {
 } from "./implementation";
 import {
   isAsking,
+  isUnderWay,
   type Model,
   maxAttempts,
   type Run,
@@ -66,6 +67,7 @@ const restarted = (work: TicketWork, attempt: number): TicketWork => ({
   verdict: undefined,
   recording: undefined,
   note: undefined,
+  restarts: (work.restarts ?? 0) + 1,
 });
 
 /** Starts the automatic retry of each rejected attempt. */
@@ -146,7 +148,7 @@ export function retryWithModel(run: Run, number: number, model: Model): Run {
 /** Ends the session on a ticket, which then waits for the developer. */
 export function stopTicket(run: Run, number: number): Run {
   const ticket = run.tickets.find((one) => one.number === number);
-  if (!ticket || !(ticket.status === "running" || isAsking(ticket))) return run;
+  if (!ticket || !isUnderWay(ticket)) return run;
   return startReady(
     withTicket(run, number, (one) => ({
       ...one,

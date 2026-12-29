@@ -14,6 +14,7 @@ import {
   exampleMoment,
   exampleReply,
   exampleRuns,
+  isUnderWay,
   type Model,
   type PermissionRequest,
   type Recording,
@@ -26,6 +27,7 @@ import {
   startRun,
   stopRun,
   stopTicket,
+  type Ticket,
   tryAgain,
 } from "@fletcher/core";
 import { create } from "zustand";
@@ -56,8 +58,8 @@ type AppState = {
   stopTicket: (runId: string, number: number) => void;
   stopRun: (runId: string) => void;
   /** What is being written for each ticket's next attempt. */
-  retryNotes: Record<string, string | undefined>;
-  setRetryNote: (runId: string, number: number, note: string) => void;
+  attemptNotes: Record<string, string | undefined>;
+  setAttemptNote: (runId: string, number: number, note: string) => void;
   tryAgain: (runId: string, number: number) => void;
   retryWithModel: (runId: string, number: number, model: Model) => void;
   skipTicket: (runId: string, number: number) => void;
@@ -117,43 +119,40 @@ type AppState = {
 export const ticketKey = (runId: string, number: number) =>
   `${runId}/${number}`;
 
-/** Notes where the replays of these tickets' sessions stop. */
+/** Names one session on a ticket: one started over is replayed anew. */
+export const replayKey = (runId: string, ticket: Ticket) =>
+  `${ticketKey(runId, ticket.number)}/${ticket.work?.restarts ?? 0}`;
+
+/** Notes where the replays of the sessions that are ended here stop. */
 function stopReplays(
-  { replayStarts, replayStops }: AppState,
+  { runs, replayStarts, replayStops }: AppState,
   runId: string,
-  numbers: number[],
+  ends: (ticket: Ticket) => boolean,
 ) {
   const stops = { ...replayStops };
-  for (const number of numbers) {
-    const key = ticketKey(runId, number);
+  const tickets = runs.find((run) => run.id === runId)?.tickets ?? [];
+  // One that is over, or was stopped before, keeps what it has.
+  for (const ticket of tickets.filter(isUnderWay).filter(ends)) {
+    const key = replayKey(runId, ticket);
     const start = replayStarts[key];
-    if (start !== undefined) stops[key] = Date.now() - start;
+    // Never looked at, it got as far as the work on it did.
+    stops[key] =
+      start === undefined
+        ? (ticket.work?.seconds ?? 0) * 1000
+        : Date.now() - start;
   }
   return stops;
 }
 
 /**
- * What an action on a ticket leaves behind: the run goes on, the focus moves to
- * the result, and with a new session the old replay is forgotten.
+ * What an action on a ticket leaves behind: the run goes on, and the focus
+ * moves to the result.
  */
-function acted(
-  state: AppState,
-  runId: string,
-  to: (run: Run) => Run,
-  newSessionFor?: number,
-) {
-  const replayStarts = { ...state.replayStarts };
-  const replayStops = { ...state.replayStops };
-  if (newSessionFor !== undefined) {
-    delete replayStarts[ticketKey(runId, newSessionFor)];
-    delete replayStops[ticketKey(runId, newSessionFor)];
-  }
+function acted(state: AppState, runId: string, to: (run: Run) => Run) {
   return {
     runs: updateRun(state.runs, runId, (run) => exampleReply(to(run))),
     movingRuns: withMoving(state.movingRuns, runId),
     showResult: true,
-    replayStarts,
-    replayStops,
   };
 }
 
@@ -185,39 +184,38 @@ export const useAppStore = create<AppState>()((set, get) => ({
   stopTicket: (runId, number) =>
     set((state) => ({
       ...acted(state, runId, (run) => stopTicket(run, number)),
-      replayStops: stopReplays(state, runId, [number]),
+      replayStops: stopReplays(
+        state,
+        runId,
+        (ticket) => ticket.number === number,
+      ),
     })),
   stopRun: (runId) =>
-    set((state) => {
-      const run = state.runs.find((one) => one.id === runId);
-      const running = run?.tickets.filter((one) => one.status !== "done") ?? [];
-      return {
-        runs: updateRun(state.runs, runId, stopRun),
-        replayStops: stopReplays(
-          state,
-          runId,
-          running.map((one) => one.number),
-        ),
-        showResult: true,
-      };
-    }),
-  retryNotes: {},
-  setRetryNote: (runId, number, note) =>
     set((state) => ({
-      retryNotes: { ...state.retryNotes, [ticketKey(runId, number)]: note },
+      runs: updateRun(state.runs, runId, stopRun),
+      replayStops: stopReplays(state, runId, () => true),
+      showResult: true,
+    })),
+  attemptNotes: {},
+  setAttemptNote: (runId, number, note) =>
+    set((state) => ({
+      attemptNotes: {
+        ...state.attemptNotes,
+        [ticketKey(runId, number)]: note,
+      },
     })),
   tryAgain: (runId, number) =>
     set((state) => {
       const key = ticketKey(runId, number);
-      const note = state.retryNotes[key] ?? "";
+      const note = state.attemptNotes[key] ?? "";
       return {
-        ...acted(state, runId, (run) => tryAgain(run, number, note), number),
-        retryNotes: { ...state.retryNotes, [key]: undefined },
+        ...acted(state, runId, (run) => tryAgain(run, number, note)),
+        attemptNotes: { ...state.attemptNotes, [key]: undefined },
       };
     }),
   retryWithModel: (runId, number, model) =>
     set((state) =>
-      acted(state, runId, (run) => retryWithModel(run, number, model), number),
+      acted(state, runId, (run) => retryWithModel(run, number, model)),
     ),
   skipTicket: (runId, number) =>
     set((state) => acted(state, runId, (run) => skipTicket(run, number))),

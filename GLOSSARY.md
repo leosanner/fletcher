@@ -30,6 +30,9 @@ _Avoid_: Task, sub-issue
 One try at implementing a ticket. A rejected first attempt is retried once; after the second, the developer decides.
 _Avoid_: Retry
 
+**Problem**:
+Why a ticket is not worked on until the developer decides: rejected after its automatic retry, stopped, or its session ended with an error.
+
 **Verdict**:
 The orchestrator's judgment of a ticket's result: accepted or rejected.
 _Avoid_: Approval, review
