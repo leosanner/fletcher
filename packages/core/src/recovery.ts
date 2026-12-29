@@ -150,10 +150,19 @@ export function tryAgainWithModel(run: Run, number: number, model: Model): Run {
 }
 
 /** A turn that is stopped ends without saying what it used. */
-function cutShort(work: TicketWork | undefined): TicketWork | undefined {
+const turnCutShort =
+  "It was stopped before its turn ended, so no tokens were reported.";
+
+/** One that waits for a place has no turn to say it. */
+const neverStarted =
+  "The run was stopped before this attempt started, so there are no tokens to report.";
+
+/** The work on a ticket, which is not to hear of its tokens any more. */
+function cutShort(
+  work: TicketWork | undefined,
+  notReported = turnCutShort,
+): TicketWork | undefined {
   if (work?.tokens !== "after-turn") return work;
-  const notReported =
-    "It was stopped before its turn ended, so no tokens were reported.";
   return { ...work, tokens: { notReported } };
 }
 
@@ -225,7 +234,10 @@ export function stopRun(run: Run): Run {
             status: "failed",
             // A rejected attempt is one the run stopped before retrying.
             problem: ticket.problem ?? { kind: "stopped" },
-            work: cutShort(ticket.work),
+            work: cutShort(
+              ticket.work,
+              ticket.status === "blocked" ? neverStarted : turnCutShort,
+            ),
             permission: isAsking(ticket) ? undefined : ticket.permission,
           }
         : ticket,

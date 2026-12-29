@@ -250,7 +250,7 @@ test("stopping the run also ends a ticket that waits for a place", () => {
     work: {
       tokens: {
         notReported:
-          "It was stopped before its turn ended, so no tokens were reported.",
+          "The run was stopped before this attempt started, so there are no tokens to report.",
       },
     },
   });
