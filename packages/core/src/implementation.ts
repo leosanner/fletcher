@@ -7,6 +7,7 @@ import {
   type Run,
   type Ticket,
   type TicketWork,
+  ticketOf,
 } from "./run";
 import { withStep } from "./steps";
 
@@ -72,7 +73,7 @@ export function acceptTicket(
   number: number,
   result: Pick<TicketWork, "commits" | "tokens">,
 ): Run {
-  const ticket = run.tickets.find((one) => one.number === number);
+  const ticket = ticketOf(run, number);
   if (ticket?.status !== "running" || !ticket.work) return run;
   const work: TicketWork = { ...ticket.work, ...result, verdict: "Accepted" };
   const judged = withTicket(run, number, (one) => ({
@@ -133,7 +134,7 @@ export function askPermission(
   number: number,
   { wants, where }: PermissionRequest,
 ): Run {
-  const ticket = run.tickets.find((one) => one.number === number);
+  const ticket = ticketOf(run, number);
   if (ticket?.status !== "running") return run;
   return withTicket(run, number, (one) => ({
     ...one,
@@ -148,9 +149,7 @@ export function answerPermission(
   number: number,
   chosen: NonNullable<PermissionRequest["chosen"]>,
 ): Run {
-  const permission = run.tickets.find(
-    (one) => one.number === number,
-  )?.permission;
+  const permission = ticketOf(run, number)?.permission;
   if (!permission || permission.chosen) return run;
   return withTicket(run, number, (one) => ({
     ...one,

@@ -14,6 +14,7 @@ import {
   type Run,
   type Ticket,
   type TicketWork,
+  ticketOf,
 } from "./run";
 import { withStep } from "./steps";
 
@@ -31,7 +32,7 @@ export function rejectTicket(
   reason: string,
   result: Pick<TicketWork, "commits" | "tokens">,
 ): Run {
-  const ticket = run.tickets.find((one) => one.number === number);
+  const ticket = ticketOf(run, number);
   if (ticket?.status !== "running" || !ticket.work) return run;
   const rejections = [...(ticket.work.rejections ?? []), reason];
   const work: TicketWork = {
@@ -91,7 +92,7 @@ export function retryRejected(run: Run): Run {
 
 /** A ticket the developer is deciding about. */
 function deciding(run: Run, number: number) {
-  const ticket = run.tickets.find((one) => one.number === number);
+  const ticket = ticketOf(run, number);
   return !run.stopped && ticket?.status === "waiting" && ticket.problem
     ? { ticket, problem: ticket.problem }
     : undefined;
@@ -158,7 +159,7 @@ function cutShort(work: TicketWork | undefined): TicketWork | undefined {
 
 /** Ends the session on a ticket, which then waits for the developer. */
 export function stopTicket(run: Run, number: number): Run {
-  const ticket = run.tickets.find((one) => one.number === number);
+  const ticket = ticketOf(run, number);
   if (!ticket || !isUnderWay(ticket)) return run;
   return startReady(
     withTicket(run, number, (one) => ({

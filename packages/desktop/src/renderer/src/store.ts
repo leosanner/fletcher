@@ -29,6 +29,7 @@ import {
   stopRun,
   stopTicket,
   type Ticket,
+  ticketOf,
   tryAgain,
 } from "@fletcher/core";
 import { create } from "zustand";
@@ -166,7 +167,7 @@ function holdReplays(
   for (const run of next) {
     const before = runs.find((one) => one.id === run.id)?.tickets ?? [];
     for (const ticket of run.tickets.filter(isAsking)) {
-      const was = before.find((one) => one.number === ticket.number);
+      const was = ticketOf({ tickets: before }, ticket.number);
       if (was && isAsking(was)) continue;
       const key = replayKey(run.id, ticket);
       holds[key] = heldAt({}, key, ticket);
@@ -404,9 +405,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
     })),
   answerPermission: (runId, number, chosen) =>
     set((state) => {
-      const ticket = state.runs
-        .find((run) => run.id === runId)
-        ?.tickets.find((one) => one.number === number);
+      const run = state.runs.find((one) => one.id === runId);
+      const ticket = run && ticketOf(run, number);
       // The replay goes on from where it waited.
       let { replayStarts } = state;
       if (ticket && isAsking(ticket)) {

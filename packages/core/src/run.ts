@@ -212,6 +212,9 @@ export const isUnderWay = (ticket: Pick<Ticket, "status" | "permission">) =>
 /** A failed ticket is retried once. */
 export const maxAttempts = 2;
 
+export const ticketOf = (run: Pick<Run, "tickets">, number: number) =>
+  run.tickets.find((ticket) => ticket.number === number);
+
 /** The branch a ticket is implemented on. */
 export function ticketBranch(run: Run, ticket: Ticket): string {
   return `${run.branch}-${ticket.number}`;

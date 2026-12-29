@@ -1,4 +1,9 @@
-import { type Run, type WaitingItem, waitingItems } from "@fletcher/core";
+import {
+  type Run,
+  ticketOf,
+  type WaitingItem,
+  waitingItems,
+} from "@fletcher/core";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useRef, useState } from "react";
 import { stepFacts } from "../steps";
@@ -12,7 +17,7 @@ function describe(run: Run, item: WaitingItem) {
     const facts = stepFacts[item.name];
     return "waits" in facts ? facts.waits : item.name;
   }
-  const ticket = run.tickets.find((one) => one.number === item.number);
+  const ticket = ticketOf(run, item.number);
   const why = item.permission
     ? " · Permission request"
     : ticket?.problem

@@ -10,7 +10,16 @@ import { openPr, passCheck, passOpenTime, writeDocs } from "./finish";
 import { acceptTicket, askPermission, passTime } from "./implementation";
 import { askRound, finishQuestions } from "./questions";
 import { rejectTicket, retryRejected } from "./recovery";
-import type { Answer, Model, Prd, Question, Run, Step, Ticket } from "./run";
+import {
+  type Answer,
+  type Model,
+  type Prd,
+  type Question,
+  type Run,
+  type Step,
+  type Ticket,
+  ticketOf,
+} from "./run";
 import { stepStatus, withStep } from "./steps";
 
 export type Account = { name: "Claude" | "GitHub" | "Codex" } & (
@@ -369,7 +378,7 @@ export function exampleMoment(run: Run): Run {
   if (later === run) return run;
   const worked = withSessions(
     later.tickets.reduce((next, { number }) => {
-      const ticket = next.tickets.find((one) => one.number === number);
+      const ticket = ticketOf(next, number);
       return ticket ? exampleWork(next, ticket) : next;
     }, later),
   );

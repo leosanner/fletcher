@@ -1,4 +1,4 @@
-import type { Run, Step } from "@fletcher/core";
+import { type Run, type Step, ticketOf } from "@fletcher/core";
 import * as Tabs from "@radix-ui/react-tabs";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Selection, selectionId, useAppStore } from "../../store";
@@ -138,7 +138,7 @@ const nothingYet = <p className="text-text-muted">Nothing here yet.</p>;
 /** What the panel says about the selected step or ticket. */
 function describe(run: Run, selection: Selection) {
   if (selection.kind === "step") return describeStep(run, selection.name);
-  const ticket = run.tickets.find((one) => one.number === selection.number);
+  const ticket = ticketOf(run, selection.number);
   // What went wrong with a session is on its tab.
   const error = ticket?.problem?.kind === "session-error";
   return {
