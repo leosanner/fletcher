@@ -1,9 +1,8 @@
-import type { Problem, Run, Ticket } from "@fletcher/core";
+import type { Model, Problem, Run, Ticket } from "@fletcher/core";
 import { useId, useState } from "react";
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
-import { modelName } from "../canvas/format";
-import { Dropdown } from "../Dropdown";
+import { ModelDropdown } from "../ModelDropdown";
 import { StopRunButton } from "./StopRunButton";
 import { WaitingTitle } from "./WaitingTitle";
 
@@ -37,14 +36,8 @@ export function SessionError({
 
 function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
   const retry = useAppStore((state) => state.retryWithModel);
-  const [name, setName] = useState("");
+  const [chosen, setChosen] = useState<Model>();
   const id = useId();
-  const failed = modelName(ticket.model);
-  // The one that failed would fail again.
-  const models = useAppStore((state) => state.models).filter(
-    (model) => modelName(model) !== failed,
-  );
-  const chosen = models.find((model) => modelName(model) === name);
 
   return (
     <>
@@ -52,15 +45,13 @@ function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
         <label htmlFor={id} className="text-label">
           Implementer model
         </label>
-        <Dropdown
+        <ModelDropdown
           id={id}
-          value={name}
+          value={chosen}
+          onChange={setChosen}
+          // The one that failed would fail again.
+          without={ticket.model}
           placeholder="Choose a model"
-          onChange={setName}
-          options={models.map((model) => ({
-            value: modelName(model),
-            label: modelName(model),
-          }))}
           className="w-full py-2 pl-3"
           itemClassName="px-3 py-2"
         />

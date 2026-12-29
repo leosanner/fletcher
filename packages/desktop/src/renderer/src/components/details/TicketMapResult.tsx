@@ -5,11 +5,12 @@ import {
   readyTickets,
   stepStatus,
 } from "@fletcher/core";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
-import { Dropdown, type DropdownChoice } from "../Dropdown";
+import { Dropdown } from "../Dropdown";
+import { ModelDropdown } from "../ModelDropdown";
 import { FactList } from "./facts";
 import { OpenOnGitHub } from "./OpenOnGitHub";
 import { listNumbers } from "./tickets";
@@ -72,49 +73,63 @@ export function TicketMapResult({
   );
 }
 
+const roleDropdown = {
+  className: "w-42.5 py-1.75 pl-2.5 font-mono text-mono-small",
+  itemClassName: "px-2.5 py-1.75 font-mono text-mono-small",
+};
+
 function Models({ run, settings }: { run: Run; settings: BuildSettings }) {
   const choose = useAppStore((state) => state.chooseBuildSettings);
-  const models = useAppStore((state) => state.models);
-  const modelOptions = models.map((model) => ({
-    value: modelName(model),
-    label: modelName(model),
-  }));
-  /** Takes the model chosen by name for a role. */
-  const chooseFor =
-    (role: "orchestrator" | "implementer") => (name: string) => {
-      const model = models.find((one) => modelName(one) === name);
-      if (model) choose(run.id, { [role]: model });
-    };
 
   return (
     <section className="flex flex-col gap-3 border-border-hairline border-t pt-5">
       <h3 className="text-label">Models for this run</h3>
-      <Choice
-        label="Orchestrator"
-        value={modelName(run.orchestrator.model)}
-        options={modelOptions}
-        onChange={chooseFor("orchestrator")}
-      />
-      <Choice
-        label="Implementer"
-        value={modelName(settings.implementer)}
-        options={modelOptions}
-        onChange={chooseFor("implementer")}
-      />
-      <Choice
-        label="Running at once"
-        value={String(settings.atOnce)}
-        options={atOnceChoices.map((atOnce) => ({
-          value: String(atOnce),
-          label: atOnceName(atOnce),
-        }))}
-        onChange={(atOnce) => choose(run.id, { atOnce: Number(atOnce) })}
-      />
+      <Choice label="Orchestrator">
+        {(id) => (
+          <ModelDropdown
+            {...roleDropdown}
+            id={id}
+            value={run.orchestrator.model}
+            onChange={(orchestrator) => choose(run.id, { orchestrator })}
+          />
+        )}
+      </Choice>
+      <Choice label="Implementer">
+        {(id) => (
+          <ModelDropdown
+            {...roleDropdown}
+            id={id}
+            value={settings.implementer}
+            onChange={(implementer) => choose(run.id, { implementer })}
+          />
+        )}
+      </Choice>
+      <Choice label="Running at once">
+        {(id) => (
+          <Dropdown
+            {...roleDropdown}
+            id={id}
+            value={String(settings.atOnce)}
+            options={atOnceChoices.map((atOnce) => ({
+              value: String(atOnce),
+              label: atOnceName(atOnce),
+            }))}
+            onChange={(atOnce) => choose(run.id, { atOnce: Number(atOnce) })}
+          />
+        )}
+      </Choice>
     </section>
   );
 }
 
-function Choice({ label, ...dropdown }: DropdownChoice & { label: string }) {
+/** A row with its label, and what is chosen beside it. */
+function Choice({
+  label,
+  children,
+}: {
+  label: string;
+  children: (id: string) => ReactNode;
+}) {
   const id = useId();
 
   return (
@@ -122,12 +137,7 @@ function Choice({ label, ...dropdown }: DropdownChoice & { label: string }) {
       <label htmlFor={id} className="text-text-muted">
         {label}
       </label>
-      <Dropdown
-        {...dropdown}
-        id={id}
-        className="w-42.5 py-1.75 pl-2.5 font-mono text-mono-small"
-        itemClassName="px-2.5 py-1.75 font-mono text-mono-small"
-      />
+      {children(id)}
     </div>
   );
 }
