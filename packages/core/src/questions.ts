@@ -6,9 +6,9 @@ import {
   type QuestionRounds,
   type Round,
   type Run,
-  type Step,
   stepNames,
 } from "./run";
+import { withStep } from "./steps";
 
 /** A title takes whole words up to this many characters, and always one. */
 const titleLength = 40;
@@ -72,13 +72,6 @@ export function answerText({
   if ("accepted" in answer) return recommendation;
   return answer.written.trim() || undefined;
 }
-
-const withStep = (run: Run, name: Step["name"], change: Partial<Step>) => ({
-  ...run,
-  steps: run.steps.map((step) =>
-    step.name === name ? { ...step, ...change } : step,
-  ),
-});
 
 const withQuestions = (run: Run, change: Partial<QuestionRounds>): Run =>
   run.questions ? { ...run, questions: { ...run.questions, ...change } } : run;

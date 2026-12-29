@@ -1,8 +1,7 @@
-import * as Select from "@radix-ui/react-select";
 import { useEffect, useId, useRef, useState } from "react";
-import arrow from "../assets/dropdown-arrow.svg";
 import { planningModel, useAppStore } from "../store";
 import { Button } from "./Button";
+import { Dropdown } from "./Dropdown";
 
 /** The project and the idea a new run starts from. */
 export function NewRun() {
@@ -42,35 +41,14 @@ export function NewRun() {
         <label htmlFor={`${id}-project`} className="text-label">
           Project
         </label>
-        <Select.Root value={project} onValueChange={setProject}>
-          <Select.Trigger
-            id={`${id}-project`}
-            className="flex cursor-pointer items-center justify-between bg-bg-raised py-2 pr-2.5 pl-3 text-left"
-          >
-            <Select.Value />
-            <Select.Icon asChild>
-              <img src={arrow} alt="" width={10} height={10} />
-            </Select.Icon>
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Content
-              position="popper"
-              className="w-(--radix-select-trigger-width) border border-border-muted bg-bg-raised"
-            >
-              <Select.Viewport>
-                {projects.map((name) => (
-                  <Select.Item
-                    key={name}
-                    value={name}
-                    className="cursor-pointer px-3 py-2 data-highlighted:bg-border-hairline"
-                  >
-                    <Select.ItemText>{name}</Select.ItemText>
-                  </Select.Item>
-                ))}
-              </Select.Viewport>
-            </Select.Content>
-          </Select.Portal>
-        </Select.Root>
+        <Dropdown
+          id={`${id}-project`}
+          value={project}
+          onChange={setProject}
+          options={projects.map((name) => ({ value: name, label: name }))}
+          className="py-2 pl-3"
+          itemClassName="px-3 py-2"
+        />
       </div>
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-idea`} className="text-label">

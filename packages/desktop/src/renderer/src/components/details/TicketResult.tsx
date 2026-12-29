@@ -6,7 +6,7 @@ import {
   ticketBranch,
 } from "@fletcher/core";
 import { duration, modelName } from "../canvas/format";
-import { type Fact, FactValue, tokensFact } from "./facts";
+import { type Fact, FactList, tokensFact } from "./facts";
 
 function subagentsFact({ count, notReported }: Subagents): Fact {
   return {
@@ -56,17 +56,7 @@ export function TicketResult({ run, ticket }: { run: Run; ticket: Ticket }) {
 
   return (
     <>
-      <ul aria-label="Facts" className="flex flex-col gap-2.5">
-        {factsOf(run, ticket).map((fact) => (
-          <li
-            key={fact.label}
-            className="flex items-center justify-between gap-3"
-          >
-            <span className="text-text-muted">{fact.label}</span>
-            <FactValue fact={fact} />
-          </li>
-        ))}
-      </ul>
+      <FactList label="Facts" facts={factsOf(run, ticket)} />
       {why && <Note title="Why some values are missing">{why}</Note>}
       <Note title="What to build">{ticket.whatToBuild}</Note>
     </>

@@ -4,10 +4,15 @@ import {
   type Account,
   type Answer,
   answerQuestion,
+  approvePrd,
+  approveTicketMap,
+  askForChanges,
   exampleAccounts,
   exampleReply,
   exampleRuns,
   type Model,
+  type Plan,
+  planImplementation,
   type Recording,
   type RecordingName,
   type Run,
@@ -56,6 +61,16 @@ type AppState = {
   startRun: (project: string, idea: string) => void;
   answer: (runId: string, number: number, answer?: Answer) => void;
   sendRound: (runId: string) => void;
+  approvePrd: (runId: string) => void;
+  /** What is being written about each PRD. Absent while nothing is. */
+  changeNotes: Record<string, string | undefined>;
+  setChangeNote: (runId: string, note: string | undefined) => void;
+  sendChangeNote: (runId: string) => void;
+  planImplementation: (
+    runId: string,
+    change: { orchestrator?: Model } & Partial<Plan>,
+  ) => void;
+  approveTicketMap: (runId: string) => void;
   /** Set when an action has moved on, for the details' title to take focus. */
   focusTitle: boolean;
   titleFocused: () => void;
@@ -161,6 +176,41 @@ export const useAppStore = create<AppState>()((set) => ({
         ...(nextRound ? {} : stepDetails("PRD")),
       };
     }),
+  approvePrd: (runId) =>
+    set((state) => ({
+      runs: updateRun(state.runs, runId, (run) =>
+        exampleReply(approvePrd(run)),
+      ),
+      focusTitle: true,
+      // The map is what there is to see next.
+      ...stepDetails("Tickets"),
+    })),
+  changeNotes: {},
+  setChangeNote: (runId, note) =>
+    set((state) => ({
+      changeNotes: { ...state.changeNotes, [runId]: note },
+    })),
+  sendChangeNote: (runId) =>
+    set((state) => ({
+      runs: updateRun(state.runs, runId, (run) =>
+        exampleReply(askForChanges(run, state.changeNotes[runId] ?? "")),
+      ),
+      changeNotes: { ...state.changeNotes, [runId]: undefined },
+      focusTitle: true,
+    })),
+  planImplementation: (runId, change) =>
+    set((state) => ({
+      runs: updateRun(state.runs, runId, (run) =>
+        planImplementation(run, change),
+      ),
+    })),
+  approveTicketMap: (runId) =>
+    set((state) => ({
+      runs: updateRun(state.runs, runId, (run) =>
+        exampleReply(approveTicketMap(run)),
+      ),
+      focusTitle: true,
+    })),
   focusTitle: false,
   titleFocused: () => set({ focusTitle: false }),
   toggleSidebar: () =>

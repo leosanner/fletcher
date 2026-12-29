@@ -59,10 +59,15 @@ test("Esc closes the details and returns focus to the canvas", async ({
 
 test("a step's details have nothing to show yet", async ({ page }) => {
   const { details } = await openRun(page);
-  await select(page, "Tickets").click();
+  await select(page, "Implementation").click();
 
-  await expect(select(page, "Tickets")).toHaveAttribute("aria-pressed", "true");
-  await expect(details.getByRole("heading", { name: "Tickets" })).toBeVisible();
+  await expect(select(page, "Implementation")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    details.getByRole("heading", { name: "Implementation" }),
+  ).toBeVisible();
   await expect(details).toContainText("Nothing here yet.");
   await details.getByRole("tab", { name: "Session" }).click();
   await expect(details).toContainText("No session to show yet.");

@@ -38,6 +38,18 @@ type Link = {
 
 type Slot = { x: number; above: Slot[]; order: number };
 
+/** The numbers in each row of the map, from the top down. */
+export function ticketRows(
+  tickets: Pick<Ticket, "number" | "blockedBy">[],
+): number[][] {
+  const rows: number[][] = [];
+  for (const [number, row] of rank(withoutCircles(blockersOf(tickets)))) {
+    rows[row] ??= [];
+    rows[row].push(number);
+  }
+  return rows.map((row) => row.sort((a, b) => a - b));
+}
+
 /**
  * Places the tickets from the top to the bottom, each below all its blockers,
  * and routes the blocking links so that two of them only run along each other

@@ -3,8 +3,10 @@
 // recordings, so what they work on is not what the tickets describe. Nor can one
 // recording show all a ticket says happened: #21 replays the subagent, and not
 // the stopped turn.
+import { proposeTickets } from "./approvals";
 import { askRound, finishQuestions } from "./questions";
-import type { Answer, Model, Question, Run, Step } from "./run";
+import type { Answer, Model, Prd, Question, Run, Step, Ticket } from "./run";
+import { stepStatus, withStep } from "./steps";
 
 export type Account = { name: "Claude" | "GitHub" | "Codex" } & (
   | { signedIn: true }
@@ -22,6 +24,9 @@ export const exampleAccounts: Account[] = [
 const opus: Model = { provider: "Claude", name: "Opus" };
 const sonnet: Model = { provider: "Claude", name: "Sonnet" };
 const codex: Model = { provider: "Codex", name: "gpt-6.2-sol" };
+
+/** The models that can be chosen for a role. */
+export const exampleModels: Model[] = [opus, sonnet, codex];
 
 function ask(
   number: number,
@@ -97,14 +102,148 @@ const exampleRounds: Question[][] = [
 /** The spec of a new run: no other example has its number. */
 const newSpec = 50;
 
+/** The PRD the invented agent writes, whatever the idea is. */
+function examplePrd(spec: number, model: Model): Prd {
+  return {
+    spec,
+    model,
+    changesAsked: [],
+    sections: [
+      {
+        title: "Problem",
+        text: "Admins add teammates by asking support, which takes a day and leaves no record of who invited whom.",
+      },
+      {
+        title: "Solution",
+        text: "An admin enters an email and picks a role. The person gets a link, confirms, and joins the team. Links last 3 days and can be revoked from settings.",
+      },
+      {
+        title: "User stories",
+        text: [
+          "As an admin, I invite someone by email and choose their role.",
+          "As an admin, I see open invites and can resend or revoke them.",
+          "As an invited person, I see who invited me before I join.",
+          "As an invited person with an old link, I learn how to get a new one.",
+        ],
+      },
+      {
+        title: "Decisions",
+        text: "Only admins can invite. A team can have 50 open invites. Someone who already has an account confirms before joining.",
+      },
+      {
+        title: "Testing",
+        text: "Each story is tested through the public API. The email provider is replaced by a fake.",
+      },
+      {
+        title: "Out of scope",
+        text: "Bulk invites from a file, and invites by shared link.",
+      },
+    ],
+  };
+}
+
+const changesTitle = "Changes you asked for";
+
+/** The PRD again, saying what was changed, to be approved. */
+function revisePrd(run: Run, prd: Prd): Run {
+  const sections = [
+    ...prd.sections.filter((section) => section.title !== changesTitle),
+    { title: changesTitle, text: prd.changesAsked },
+  ];
+  return withStep({ ...run, prd: { ...prd, sections } }, "PRD", {
+    status: "waiting",
+  });
+}
+
+/** The tickets of the invented spec, numbered after it. */
+function exampleTickets(spec: number) {
+  const ticket = (
+    place: number,
+    title: string,
+    whatToBuild: string,
+    ...blockedBy: number[]
+  ) => ({
+    number: spec + place,
+    title,
+    whatToBuild,
+    blockedBy: blockedBy.map((blocker) => spec + blocker),
+  });
+  return [
+    ticket(
+      1,
+      "Invite model and table",
+      "A table for invites and the rules for who can create one.",
+    ),
+    ticket(
+      2,
+      "Send the invite email",
+      "Creating an invite sends an email with its link. A failed send is shown and can be sent again.",
+      1,
+    ),
+    ticket(
+      3,
+      "Accept invite page",
+      "Opening an invite link shows who invited you and lets you join the team. An expired link explains what to do next.",
+      1,
+    ),
+    ticket(
+      4,
+      "Invite list in settings",
+      "Settings lists the pending invites, with who sent each and when it expires.",
+      2,
+      3,
+    ),
+    ticket(
+      5,
+      "Resend and revoke",
+      "A pending invite can be sent again or withdrawn.",
+      2,
+    ),
+  ] satisfies Parameters<typeof proposeTickets>[1];
+}
+
+/** Gives each running ticket a session to show, of its model's provider. */
+function withSessions(run: Run): Run {
+  const session = (ticket: Ticket) =>
+    ticket.model.provider === "Codex" ? "codex/fix-bug" : "claude/fix-bug";
+  return {
+    ...run,
+    tickets: run.tickets.map((ticket) =>
+      ticket.status === "running" && ticket.work && !ticket.work.recording
+        ? {
+            ...ticket,
+            work: { ...ticket.work, recording: session(ticket) },
+          }
+        : ticket,
+    ),
+  };
+}
+
 /**
- * What the invented agent does next in a run of its questions: the next round,
- * or the PRD after the last one. Nothing while a round waits to be sent.
+ * What the invented agent does next: the next round or the PRD, a revised PRD,
+ * the ticket map, or a session for what has started. Nothing while the run
+ * waits for the developer.
  */
 export function exampleReply(run: Run): Run {
-  if (!run.questions || run.questions.open) return run;
-  const next = exampleRounds[run.questions.answered.length];
-  return next ? askRound(run, next) : finishQuestions(run, newSpec);
+  if (run.questions && stepStatus(run, "Questions") === "running") {
+    const next = exampleRounds[run.questions.answered.length];
+    if (next) return askRound(run, next);
+    return {
+      ...finishQuestions(run, newSpec),
+      prd: examplePrd(newSpec, run.questions.model),
+    };
+  }
+  if (run.prd && stepStatus(run, "PRD") === "running") {
+    return revisePrd(run, run.prd);
+  }
+  if (run.prd && stepStatus(run, "Tickets") === "running") {
+    return proposeTickets(run, exampleTickets(run.prd.spec), {
+      implementer: sonnet,
+      atOnce: 3,
+    });
+  }
+  if (stepStatus(run, "Implementation") === "running") return withSessions(run);
+  return run;
 }
 
 /** The questions of a run that is past them, one answered in own words. */
@@ -147,6 +286,8 @@ export const exampleRuns: Run[] = [
     orchestrator: { model: opus, verdict: "Accepted #13" },
     steps: implementing(12, exampleRounds.flat().length, 5),
     questions: answeredQuestions(opus),
+    prd: examplePrd(12, opus),
+    plan: { implementer: sonnet, atOnce: 3 },
     tickets: [
       {
         number: 13,

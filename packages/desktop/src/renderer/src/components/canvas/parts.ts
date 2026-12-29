@@ -1,4 +1,10 @@
-import { layoutTicketMap, openBlockers, type Run } from "@fletcher/core";
+import {
+  layoutTicketMap,
+  openBlockers,
+  type Run,
+  startsFirst,
+  ticketRows,
+} from "@fletcher/core";
 import type { LinkEdgeType } from "./LinkEdge";
 import type { OrchestratorNodeType } from "./OrchestratorNode";
 import type { StepNodeType } from "./StepNode";
@@ -29,6 +35,22 @@ function withProgress(run: Run) {
   );
 }
 
+/** Such as "#13 -> (#14, #15)". */
+function order(run: Run) {
+  return ticketRows(run.tickets)
+    .map((row) => {
+      const names = row.map((number) => `#${number}`).join(", ");
+      return row.length > 1 ? `(${names})` : names;
+    })
+    .join(" -> ");
+}
+
+/** Whether the ticket map waits to be approved. */
+export const isProposed = (run: Run) =>
+  run.steps.some(
+    (step) => step.name === "Tickets" && step.status === "waiting",
+  );
+
 /** A run as the nodes and edges of the canvas. */
 export function canvasParts(run: Run): {
   nodes: CanvasNode[];
@@ -52,6 +74,8 @@ export function canvasParts(run: Run): {
       data: { step, last: index === run.steps.length - 1 },
     }),
   );
+  const proposed = isProposed(run);
+  const first = proposed ? startsFirst(run) : [];
   const orchestratorNode: OrchestratorNodeType = {
     ...fixed,
     id: "orchestrator",
@@ -60,8 +84,13 @@ export function canvasParts(run: Run): {
     width: Math.max(map.width, layout.width),
     height: orchestrator.height,
     ariaRole: "group",
-    ariaLabel: "Orchestrator",
-    data: run.orchestrator,
+    ariaLabel: proposed ? "Ticket map" : "Orchestrator",
+    data: {
+      ...run.orchestrator,
+      proposed: proposed
+        ? { order: order(run), count: run.tickets.length }
+        : undefined,
+    },
   };
   const ticketNodes = run.tickets.map((ticket): TicketNodeType => {
     const place = layout.tickets.find((one) => one.number === ticket.number);
@@ -75,7 +104,11 @@ export function canvasParts(run: Run): {
       height: card.height,
       ariaRole: "article",
       ariaLabel: `#${ticket.number} ${ticket.title}`,
-      data: { ticket, openBlockers: openBlockers(run, ticket) },
+      data: {
+        ticket,
+        openBlockers: openBlockers(run, ticket),
+        startsFirst: first.includes(ticket.number),
+      },
     };
   });
   const edges = layout.links.map(
@@ -89,10 +122,13 @@ export function canvasParts(run: Run): {
       ariaLabel: `#${from} blocks #${to}`,
       data: {
         points: points.map(({ x, y }) => ({ x: left + x, y: map.y + y })),
-        satisfied: !ticketNodes.some(
-          ({ data }) =>
-            data.ticket.number === to && data.openBlockers.includes(from),
-        ),
+        // What waits for a ticket that starts first is what comes next.
+        satisfied:
+          first.includes(from) ||
+          !ticketNodes.some(
+            ({ data }) =>
+              data.ticket.number === to && data.openBlockers.includes(from),
+          ),
       },
     }),
   );

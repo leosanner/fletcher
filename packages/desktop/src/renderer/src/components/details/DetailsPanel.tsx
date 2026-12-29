@@ -1,11 +1,13 @@
-import type { Run } from "@fletcher/core";
+import type { Run, Step } from "@fletcher/core";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useEffect, useRef, useState } from "react";
 import { type Selection, selectionId, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
+import { PrdResult } from "./Prd";
 import { Questions } from "./Questions";
 import { NoSession, SessionView } from "./SessionView";
+import { TicketMapResult } from "./TicketMapResult";
 import { TicketResult } from "./TicketResult";
 
 /** Details of the selected step or ticket: what came of it, and its session. */
@@ -126,26 +128,7 @@ const nothingYet = <p className="text-text-muted">Nothing here yet.</p>;
 
 /** What the panel says about the selected step or ticket. */
 function describe(run: Run, selection: Selection) {
-  if (selection.kind === "step") {
-    const step = run.steps.find((one) => one.name === selection.name);
-    const questions =
-      selection.name === "Questions" ? run.questions : undefined;
-    return {
-      // The PRD goes by its spec, and the questions by who asks them.
-      above: questions
-        ? modelName(questions.model)
-        : selection.name === "PRD"
-          ? step?.summary
-          : "Step",
-      title: selection.name,
-      result: questions ? (
-        <Questions runId={run.id} questions={questions} />
-      ) : (
-        nothingYet
-      ),
-      session: <NoSession />,
-    };
-  }
+  if (selection.kind === "step") return describeStep(run, selection.name);
   const ticket = run.tickets.find((one) => one.number === selection.number);
   return {
     above: `#${selection.number}`,
@@ -154,6 +137,42 @@ function describe(run: Run, selection: Selection) {
     result: ticket ? <TicketResult run={run} ticket={ticket} /> : nothingYet,
     session: ticket ? <SessionView run={run} ticket={ticket} /> : <NoSession />,
   };
+}
+
+function describeStep(run: Run, name: Step["name"]) {
+  const step = {
+    above: "Step",
+    title: name as string,
+    model: undefined,
+    result: nothingYet,
+    session: <NoSession />,
+  };
+  const { questions, prd, plan } = run;
+  // The questions go by who asks them.
+  if (name === "Questions" && questions) {
+    return {
+      ...step,
+      above: modelName(questions.model),
+      result: <Questions runId={run.id} questions={questions} />,
+    };
+  }
+  if (name === "PRD" && prd) {
+    return {
+      ...step,
+      above: `Spec #${prd.spec}`,
+      title: run.title,
+      result: <PrdResult run={run} prd={prd} />,
+    };
+  }
+  if (name === "Tickets" && plan) {
+    return {
+      ...step,
+      above: `Milestone ${run.title}`,
+      title: "Ticket map",
+      result: <TicketMapResult run={run} plan={plan} />,
+    };
+  }
+  return step;
 }
 
 function Tab({ value, children }: { value: string; children: string }) {

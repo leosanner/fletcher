@@ -112,7 +112,9 @@ test("a new run goes through its questions to the PRD", async ({ page }) => {
   await ownAnswer(page, "How long does a link last?").fill("3 days.");
   await send(page).click();
 
-  await expect(details.getByRole("heading", { level: 2 })).toHaveText("PRD");
+  await expect(details.getByRole("heading", { level: 2 })).toHaveText(
+    "Let team admins invite people by email",
+  );
   await expect(details).toContainText("Spec #50");
   await expect(canvas).toContainText("Waiting · Spec #50");
   await expect(canvas).toContainText("Done · 9 answered");
@@ -213,7 +215,7 @@ test("the questions are answered and sent by keyboard", async ({ page }) => {
 
   await send(page).focus();
   await page.keyboard.press("Enter");
-  await expect(title).toHaveText("PRD");
+  await expect(title).toHaveText("Let team admins invite people by email");
   await expect(title).toBeFocused();
 });
 

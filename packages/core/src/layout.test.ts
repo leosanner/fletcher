@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { layoutTicketMap } from "./layout";
+import { layoutTicketMap, ticketRows } from "./layout";
 
 const sizes = { width: 270, height: 90, columnGap: 60, rowGap: 72 };
 
@@ -159,3 +159,15 @@ for (const [name, map] of Object.entries(awkwardMaps)) {
     }
   });
 }
+
+test("the rows of a map are what each ticket waits for", () => {
+  const map = [
+    { number: 16, blockedBy: [14, 15] },
+    { number: 13, blockedBy: [] },
+    { number: 17, blockedBy: [14] },
+    { number: 15, blockedBy: [13] },
+    { number: 14, blockedBy: [13] },
+  ];
+  expect(ticketRows(map)).toEqual([[13], [14, 15], [16, 17]]);
+  expect(ticketRows([])).toEqual([]);
+});

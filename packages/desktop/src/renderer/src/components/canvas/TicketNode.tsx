@@ -6,12 +6,12 @@ import { duration, modelName } from "./format";
 import { SelectButton, useIsSelected } from "./SelectButton";
 
 export type TicketNodeType = Node<
-  { ticket: Ticket; openBlockers: number[] },
+  { ticket: Ticket; openBlockers: number[]; startsFirst: boolean },
   "ticket"
 >;
 
 export function TicketNode({
-  data: { ticket, openBlockers },
+  data: { ticket, openBlockers, startsFirst },
 }: NodeProps<TicketNodeType>) {
   const waiting = ticket.status === "waiting";
   const blocked = ticket.status === "blocked";
@@ -34,9 +34,9 @@ export function TicketNode({
       <div className="flex items-center gap-1.75 whitespace-nowrap font-mono text-mono-small text-text-muted">
         <StatusIcon status={ticket.status} />
         <span className={`mr-auto ${waiting ? "text-status-waiting" : ""}`}>
-          {statusWords[ticket.status]}
+          {startsFirst ? "Starts first" : statusWords[ticket.status]}
         </span>
-        {blocked && openBlockers.length > 0 && (
+        {blocked && !startsFirst && openBlockers.length > 0 && (
           <span className="truncate">
             by {openBlockers.map((number) => `#${number}`).join(", ")}
           </span>

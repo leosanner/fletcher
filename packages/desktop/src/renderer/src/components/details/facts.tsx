@@ -27,3 +27,20 @@ export function FactValue({ fact }: { fact: Fact }) {
     </span>
   );
 }
+
+/** Facts one to a row, the label at the left and the value at the right. */
+export function FactList({ label, facts }: { label: string; facts: Fact[] }) {
+  return (
+    <ul aria-label={label} className="flex flex-col gap-2.5">
+      {facts.map((fact) => (
+        <li
+          key={fact.label}
+          className="flex items-center justify-between gap-3"
+        >
+          <span className="text-text-muted">{fact.label}</span>
+          <FactValue fact={fact} />
+        </li>
+      ))}
+    </ul>
+  );
+}

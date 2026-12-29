@@ -90,6 +90,25 @@ export type QuestionRounds = {
   open: Round | null;
 };
 
+/** What the Questions step leads to: the spec of the work, to be approved. */
+export type Prd = {
+  /** The number of the spec's issue. */
+  spec: number;
+  /** The model that wrote it. */
+  model: Model;
+  /** A list is numbered. */
+  sections: { title: string; text: string | string[] }[];
+  /** What the developer asked to change, the first note first. */
+  changesAsked: string[];
+};
+
+/** How the tickets are to be built, chosen when approving their map. */
+export type Plan = {
+  implementer: Model;
+  /** The most tickets that run at the same time. */
+  atOnce: number;
+};
+
 export type Run = {
   id: string;
   project: string;
@@ -105,6 +124,10 @@ export type Run = {
   tickets: Ticket[];
   /** Absent for a run that has no questions to show. */
   questions?: QuestionRounds;
+  /** Absent for a run that has no PRD to show. */
+  prd?: Prd;
+  /** Absent until there is a ticket map. */
+  plan?: Plan;
 };
 
 /** A failed ticket is retried once. */

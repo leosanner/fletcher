@@ -19,7 +19,7 @@ import { selectionId, useAppStore } from "../store";
 import { Button } from "./Button";
 import { LinkEdge } from "./canvas/LinkEdge";
 import { OrchestratorNode } from "./canvas/OrchestratorNode";
-import { type CanvasNode, canvasParts } from "./canvas/parts";
+import { type CanvasNode, canvasParts, isProposed } from "./canvas/parts";
 import { StepNode } from "./canvas/StepNode";
 import { TicketNode } from "./canvas/TicketNode";
 
@@ -79,6 +79,21 @@ function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
     state.selection ? selectionId(state.selection) : null,
   );
   const width = useViewportStore((state) => state.width);
+  const { optionsStore } = useReactFlowStoreApi();
+  const proposed = isProposed(run);
+  const fit = () => flow.fitView({ padding: "24px", maxZoom: 1 });
+  // A map is approved as a whole, so all of it is brought into view.
+  const fitProposed = useEffectEvent(() => {
+    // Until the flow has read a new width, its own is of no use.
+    const real = optionsStore.getState().domNode?.clientWidth;
+    if (!proposed || expanded || real !== width) return;
+    const view = flow.getViewport();
+    const hidden = parts.nodes.some(
+      (node) =>
+        view.x + (node.position.x + (node.width ?? 0)) * view.zoom > width,
+    );
+    if (hidden) fit();
+  });
   const revealSelected = useEffectEvent(() => {
     if (selected) reveal(selected);
   });
@@ -88,7 +103,10 @@ function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
   useEffect(() => {
     revealSelected();
   }, [width]);
-  const fit = () => flow.fitView({ padding: "24px", maxZoom: 1 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new map or width is why to look again.
+  useEffect(() => {
+    fitProposed();
+  }, [width, proposed]);
 
   // Tab may reach a part of the run that is out of view.
   const onFocus = (event: FocusEvent) => {
