@@ -49,7 +49,7 @@ export function PrResult({ run, pr }: { run: Run; pr: PullRequest }) {
             ))}
           </ul>
           <p className="text-text-muted">
-            Not implemented, so merging leaves them open.
+            Not implemented, so merging leaves them and the spec open.
           </p>
         </section>
       )}

@@ -125,8 +125,13 @@ test("the pull request's checks finish one at a time, and it stays open", () => 
 });
 
 test("the pull request closes the spec and the tickets that were done", () => {
+  const run = finishImplementationIfDone(built("done", "done"));
+  expect(closedIssues(run, 12)).toEqual([12, 13, 14]);
+});
+
+test("with a ticket skipped, the pull request leaves the spec open", () => {
   const run = finishImplementationIfDone(built("done", "skipped", "done"));
-  expect(closedIssues(run, 12)).toEqual([12, 13, 15]);
+  expect(closedIssues(run, 12)).toEqual([13, 15]);
 });
 
 test("with every ticket skipped, the pull request closes nothing", () => {

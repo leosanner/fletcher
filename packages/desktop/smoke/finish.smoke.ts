@@ -145,7 +145,10 @@ test("skipped tickets are listed in the PR and not closed by it", async ({
     "#33 Link from the home page",
   ]);
   await expect(details.getByRole("list", { name: "Facts" })).toContainText(
-    "Closes#30, #31 and #34",
+    "Closes#31 and #34",
+  );
+  await expect(details).toContainText(
+    "Not implemented, so merging leaves them and the spec open.",
   );
 });
 

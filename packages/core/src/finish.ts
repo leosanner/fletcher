@@ -77,12 +77,13 @@ export function passCheck(run: Run, name: string): Run {
 }
 
 /**
- * The issues merging closes: the tickets that were done, and the spec unless
- * none was.
+ * The issues merging closes: the tickets that were done, and the spec if none
+ * was skipped.
  */
 export function closedIssues(run: Run, spec: number): number[] {
   const done = run.tickets
     .filter((ticket) => ticket.status === "done")
     .map((ticket) => ticket.number);
-  return done.length > 0 ? [spec, ...done].sort((a, b) => a - b) : [];
+  const all = run.tickets.every((ticket) => ticket.status !== "skipped");
+  return (all ? [spec, ...done] : done).sort((a, b) => a - b);
 }
