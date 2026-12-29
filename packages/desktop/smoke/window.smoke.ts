@@ -100,6 +100,16 @@ test("the sidebar collapses and opens again", async ({ page }) => {
 
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(runs).toBeHidden();
+  // What the runs are doing stays in sight.
+  const doing = page.getByRole("list", { name: "What the runs are doing" });
+  await expect(doing.getByRole("listitem")).toHaveText([
+    "Waiting for you",
+    "Running",
+  ]);
+  for (const item of await doing.getByRole("listitem").all()) {
+    await expect(item.locator("img")).toBeVisible();
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
 
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(runs).toBeVisible();

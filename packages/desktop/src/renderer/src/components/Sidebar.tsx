@@ -15,7 +15,7 @@ export function Sidebar() {
   return (
     <aside
       className={`flex shrink-0 flex-col gap-4 border-border-hairline border-r pt-4.5 pb-4 ${
-        collapsed ? "w-12 items-center px-2" : "w-50 px-3"
+        collapsed ? "w-18 items-center px-2" : "w-50 px-3"
       }`}
     >
       <div
@@ -36,6 +36,7 @@ export function Sidebar() {
           </Button>
         )}
       </div>
+      {collapsed && projectOpen && <Doing />}
       {!collapsed && (
         <>
           <nav
@@ -56,6 +57,24 @@ export function Sidebar() {
         </>
       )}
     </aside>
+  );
+}
+
+/** That some run waits or runs, for when the runs themselves are hidden. */
+function Doing() {
+  const runs = useAppStore((state) => state.runs);
+  const activities = new Set(runs.map(runActivity));
+
+  return (
+    <ul aria-label="What the runs are doing" className="flex flex-col gap-3">
+      {(["waiting", "running"] as const)
+        .filter((activity) => activities.has(activity))
+        .map((activity) => (
+          <li key={activity} className="flex justify-center text-center">
+            <ActivityWord activity={activity} stacked />
+          </li>
+        ))}
+    </ul>
   );
 }
 
@@ -104,9 +123,20 @@ function RunLink({ run }: { run: Run }) {
 }
 
 /** What a run is doing, with the icon and the word the canvas uses. */
-function ActivityWord({ activity }: { activity: "waiting" | "running" }) {
+function ActivityWord({
+  activity,
+  stacked = false,
+}: {
+  activity: "waiting" | "running";
+  /** The word under the icon, where there is no width for both. */
+  stacked?: boolean;
+}) {
   return (
-    <span className="flex items-center gap-1.5 font-mono text-mono-small text-text-muted">
+    <span
+      className={`flex items-center font-mono text-mono-small text-text-muted ${
+        stacked ? "flex-col gap-1" : "gap-1.5"
+      }`}
+    >
       <StatusIcon status={activity} />
       {statusWords[activity]}
     </span>
