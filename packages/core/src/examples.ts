@@ -9,7 +9,7 @@ import { describedSpec, isOtherSpec } from "./exampleSpecs";
 import { openPr, passCheck, passOpenTime, writeDocs } from "./finish";
 import { acceptTicket, askPermission, passTime } from "./implementation";
 import { askRound, finishQuestions } from "./questions";
-import { rejectTicket, retryRejected } from "./recovery";
+import { rejectTicket, startNextAttempts } from "./recovery";
 import {
   type Answer,
   type Model,
@@ -374,7 +374,7 @@ function exampleCheck(run: Run): Run {
 export function exampleMoment(run: Run): Run {
   if (stepStatus(run, "PR") === "running") return exampleCheck(run);
   if (stepStatus(run, "Implementation") !== "running") return run;
-  const later = passTime(retryRejected(run), 1);
+  const later = passTime(startNextAttempts(run), 1);
   if (later === run) return run;
   const worked = withSessions(
     later.tickets.reduce((next, { number }) => {

@@ -72,7 +72,7 @@ const restarted = (work: TicketWork, attempt: number): TicketWork => ({
 });
 
 /** Starts the automatic retry of each rejected attempt. */
-export function retryRejected(run: Run): Run {
+export function startNextAttempts(run: Run): Run {
   const rejected = (ticket: Ticket) =>
     ticket.status === "failed" && !ticket.problem && ticket.work;
   if (run.stopped || !run.tickets.some(rejected)) return run;
@@ -129,7 +129,7 @@ export function tryAgain(run: Run, number: number, note: string): Run {
  * Tries a ticket whose session ended with an error again, with this model for
  * it and for every ticket that has not started.
  */
-export function retryWithModel(run: Run, number: number, model: Model): Run {
+export function tryAgainWithModel(run: Run, number: number, model: Model): Run {
   const found = deciding(run, number);
   if (found?.problem.kind !== "session-error") return run;
   // The one that failed would fail again.

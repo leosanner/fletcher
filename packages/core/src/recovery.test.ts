@@ -4,13 +4,13 @@ import { acceptTicket, askPermission } from "./implementation";
 import { startRun } from "./questions";
 import {
   rejectTicket,
-  retryRejected,
-  retryWithModel,
   skippedWith,
   skipTicket,
+  startNextAttempts,
   stopRun,
   stopTicket,
   tryAgain,
+  tryAgainWithModel,
 } from "./recovery";
 import { type Run, runActivity, type Status, waitingItems } from "./run";
 import { stepStatus, withStep } from "./steps";
@@ -51,7 +51,7 @@ const underWay = (atOnce?: number) => acceptTicket(started(atOnce), 1, result);
 
 const failedTwice = (run: Run) =>
   rejectTicket(
-    retryRejected(rejectTicket(run, 2, "No test.", result)),
+    startNextAttempts(rejectTicket(run, 2, "No test.", result)),
     2,
     "Still no test.",
     result,
@@ -66,7 +66,7 @@ test("a first rejection is retried without asking", () => {
   expect(rejected.orchestrator.verdict).toBe("Rejected #2");
   expect(waitingItems(rejected)).toEqual([]);
 
-  const retried = retryRejected(rejected);
+  const retried = startNextAttempts(rejected);
   expect(retried.tickets[1]).toMatchObject({
     status: "running",
     work: { attempt: 2, rejections: ["No test."] },
@@ -96,7 +96,7 @@ test("the second rejection waits for the developer, and others go on", () => {
       permission: false,
     },
   ]);
-  expect(retryRejected(run)).toBe(run);
+  expect(startNextAttempts(run)).toBe(run);
 });
 
 test("trying again takes the note into a new attempt", () => {
@@ -160,7 +160,7 @@ test("only a ticket that waits can be skipped or tried again", () => {
   const run = underWay();
   expect(skipTicket(run, 2)).toBe(run);
   expect(tryAgain(run, 2, "")).toBe(run);
-  expect(retryWithModel(run, 2, opus)).toBe(run);
+  expect(tryAgainWithModel(run, 2, opus)).toBe(run);
 });
 
 test("another model takes over after a session error", () => {
@@ -185,8 +185,8 @@ test("another model takes over after a session error", () => {
   // A session error is not tried again with the same words.
   expect(tryAgain(errored, 2, "")).toBe(errored);
   // Nor with the model that failed.
-  expect(retryWithModel(errored, 2, sonnet)).toBe(errored);
-  const retried = retryWithModel(errored, 2, opus);
+  expect(tryAgainWithModel(errored, 2, sonnet)).toBe(errored);
+  const retried = tryAgainWithModel(errored, 2, opus);
   expect(retried.tickets[1]).toMatchObject({
     status: "running",
     model: opus,
@@ -223,7 +223,7 @@ test("stopping the run ends its tickets and leaves it readable", () => {
   expect(stepStatus(run, "Implementation")).toBe("failed");
   expect(waitingItems(run)).toEqual([]);
   expect(runActivity(run)).toBe("idle");
-  expect(retryRejected(run)).toBe(run);
+  expect(startNextAttempts(run)).toBe(run);
   expect(tryAgain(run, 2, "")).toBe(run);
 });
 

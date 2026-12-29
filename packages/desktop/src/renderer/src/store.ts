@@ -21,7 +21,6 @@ import {
   type Recording,
   type RecordingName,
   type Run,
-  retryWithModel,
   type Step,
   sendRound,
   skipTicket,
@@ -31,6 +30,7 @@ import {
   type Ticket,
   ticketOf,
   tryAgain,
+  tryAgainWithModel,
 } from "@fletcher/core";
 import { create } from "zustand";
 import { recordings } from "./recordings";
@@ -71,7 +71,7 @@ type AppState = {
   attemptNotes: Record<string, string | undefined>;
   setAttemptNote: (runId: string, number: number, note: string) => void;
   tryAgain: (runId: string, number: number) => void;
-  retryWithModel: (runId: string, number: number, model: Model) => void;
+  tryAgainWithModel: (runId: string, number: number, model: Model) => void;
   skipTicket: (runId: string, number: number) => void;
   /** No run is selected until a project is open. */
   selectedRunId: string | null;
@@ -269,9 +269,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
         attemptNotes: { ...state.attemptNotes, [key]: undefined },
       };
     }),
-  retryWithModel: (runId, number, model) =>
+  tryAgainWithModel: (runId, number, model) =>
     set((state) =>
-      acted(state, runId, (run) => retryWithModel(run, number, model)),
+      acted(state, runId, (run) => tryAgainWithModel(run, number, model)),
     ),
   skipTicket: (runId, number) =>
     set((state) => acted(state, runId, (run) => skipTicket(run, number))),

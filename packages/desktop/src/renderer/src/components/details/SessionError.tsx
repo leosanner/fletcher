@@ -35,7 +35,7 @@ export function SessionError({
 }
 
 function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
-  const retry = useAppStore((state) => state.retryWithModel);
+  const retry = useAppStore((state) => state.tryAgainWithModel);
   const [chosen, setChosen] = useState<Model>();
   const id = useId();
 
