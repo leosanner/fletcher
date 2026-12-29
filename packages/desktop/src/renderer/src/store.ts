@@ -3,6 +3,7 @@
 import {
   type Account,
   type Answer,
+  answerPermission,
   answerQuestion,
   approvePrd,
   approveTicketMap,
@@ -10,9 +11,11 @@ import {
   type BuildChange,
   chooseBuildSettings,
   exampleAccounts,
+  exampleMoment,
   exampleReply,
   exampleRuns,
   type Model,
+  type PermissionRequest,
   type Recording,
   type RecordingName,
   type Run,
@@ -68,6 +71,20 @@ type AppState = {
   sendChangeNote: (runId: string) => void;
   chooseBuildSettings: (runId: string, change: BuildChange) => void;
   approveTicketMap: (runId: string) => void;
+  answerPermission: (
+    runId: string,
+    number: number,
+    chosen: NonNullable<PermissionRequest["chosen"]>,
+  ) => void;
+  /**
+   * The runs whose invented work goes on: those the developer has let go on.
+   * The others stay as the design draws them.
+   */
+  movingRuns: string[];
+  /** A second passes for the moving runs. */
+  tick: () => void;
+  /** Opens something that waits for the developer. */
+  jumpTo: (item: Selection) => void;
   /** Set when an action has moved on, for the details' title to take focus. */
   focusTitle: boolean;
   titleFocused: () => void;
@@ -75,6 +92,9 @@ type AppState = {
   selectRun: (id: string) => void;
   toggleSidebar: () => void;
 };
+
+const withMoving = (movingRuns: string[], id: string) =>
+  movingRuns.includes(id) ? movingRuns : [...movingRuns, id];
 
 const updateRun = (runs: Run[], id: string, to: (run: Run) => Run) =>
   runs.map((run) => (run.id === id ? to(run) : run));
@@ -85,7 +105,7 @@ const stepDetails = (name: Step["name"]) => ({
   detailsExpanded: opensExpanded.includes(name),
 });
 
-export const useAppStore = create<AppState>()((set) => ({
+export const useAppStore = create<AppState>()((set, get) => ({
   accounts: exampleAccounts,
   runs: exampleRuns,
   recordings,
@@ -206,8 +226,32 @@ export const useAppStore = create<AppState>()((set) => ({
       runs: updateRun(state.runs, runId, (run) =>
         exampleReply(approveTicketMap(run)),
       ),
+      movingRuns: withMoving(state.movingRuns, runId),
       focusTitle: true,
     })),
+  answerPermission: (runId, number, chosen) =>
+    set((state) => ({
+      runs: updateRun(state.runs, runId, (run) =>
+        exampleReply(answerPermission(run, number, chosen)),
+      ),
+      movingRuns: withMoving(state.movingRuns, runId),
+      // The buttons go, so the focus needs somewhere to be.
+      focusTitle: true,
+    })),
+  movingRuns: [],
+  tick: () =>
+    set((state) => {
+      const runs = state.runs.map((run) =>
+        state.movingRuns.includes(run.id) ? exampleMoment(run) : run,
+      );
+      return runs.some((run, index) => run !== state.runs[index])
+        ? { runs }
+        : {};
+    }),
+  jumpTo: (item) => {
+    get().select(item);
+    set({ focusTitle: true });
+  },
   focusTitle: false,
   titleFocused: () => set({ focusTitle: false }),
   toggleSidebar: () =>

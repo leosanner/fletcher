@@ -65,6 +65,8 @@ function Details({
   const titleFocused = useAppStore((state) => state.titleFocused);
   useEffect(() => {
     if (!focusTitle) return;
+    // What an action leads to is on the result.
+    setTab("result");
     heading.current?.focus();
     titleFocused();
   }, [focusTitle, titleFocused]);

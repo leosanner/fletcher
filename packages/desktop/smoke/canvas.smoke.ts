@@ -100,6 +100,7 @@ test("the keyboard pans and zooms the canvas, with a visible focus", async ({
   };
 
   await page.getByRole("button", { name: "Open repository" }).focus();
+  await tabTo("1 waiting for you");
   await tabTo("Canvas");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowDown");

@@ -5,9 +5,10 @@ import {
   askForChanges,
   chooseBuildSettings,
 } from "./approvals";
-import { exampleReply, exampleRuns } from "./examples";
+import { exampleMoment, exampleReply, exampleRuns } from "./examples";
+import { answerPermission } from "./implementation";
 import { answerText, askRound, sendRound, startRun } from "./questions";
-import type { Run } from "./run";
+import { type Model, type Run, waitingItems } from "./run";
 
 const opus = { provider: "Claude", name: "Opus" } as const;
 
@@ -125,4 +126,71 @@ test("a new run takes numbers that no other run has", () => {
   expect(
     atPrdBeside([...exampleRuns, atPrdBeside(exampleRuns)]).prd?.spec,
   ).toBe(60);
+});
+
+/** A new run, its map just approved, built by this model. */
+function building(implementer: Model = { provider: "Claude", name: "Sonnet" }) {
+  const map = exampleReply(approvePrd(atPrd()));
+  return exampleReply(
+    approveTicketMap(chooseBuildSettings(map, { implementer })),
+  );
+}
+
+/** Lets the invented agent work, a second at a time. */
+function after(run: Run, seconds: number) {
+  let next = run;
+  for (let second = 0; second < seconds; second++) next = exampleMoment(next);
+  return next;
+}
+
+const statusOf = (run: Run) => run.tickets.map((one) => one.status);
+
+test("the example orchestrator accepts a ticket after its work", () => {
+  const run = after(building(), 29);
+  expect(statusOf(run)[0]).toBe("running");
+  const judged = exampleMoment(run);
+  expect(judged.orchestrator.verdict).toBe("Accepted #51");
+  expect(judged.tickets[0].work).toMatchObject({
+    seconds: 30,
+    verdict: "Accepted",
+    tokens: expect.any(Number),
+  });
+  expect(statusOf(judged)).toEqual([
+    "done",
+    "running",
+    "running",
+    "blocked",
+    "blocked",
+  ]);
+  expect(judged.tickets[1].work?.recording).toBe("claude/fix-bug");
+});
+
+test("two of the example tickets ask for a permission, and go on", () => {
+  let run = after(building(), 45);
+  expect(waitingItems(run)).toMatchObject([{ number: 52 }, { number: 53 }]);
+  expect(run.tickets[2].permission).toEqual({
+    wants: "write a file outside this ticket’s worktree",
+    where: "~/shared/emails/invite.html",
+  });
+  run = answerPermission(run, 52, "allowed");
+  run = answerPermission(run, 53, "denied");
+  run = after(run, 120);
+  expect(statusOf(run)).toEqual(["done", "done", "done", "done", "done"]);
+});
+
+test("a Codex ticket never asks for a permission", () => {
+  const run = after(building({ provider: "Codex", name: "Any" }), 120);
+  expect(run.tickets.some((one) => one.permission)).toBe(false);
+  expect(statusOf(run)).toEqual(["done", "done", "done", "done", "done"]);
+});
+
+test("a ticket that was under way ends some time from where it is", () => {
+  const main = exampleRuns[0];
+  const run = after(exampleReply(answerPermission(main, 15, "allowed")), 30);
+  expect(statusOf(run)).toEqual(["done", "done", "done", "running", "running"]);
+});
+
+test("nothing happens to a run with nothing running", () => {
+  const run = exampleReply(approvePrd(atPrd()));
+  expect(exampleMoment(run)).toBe(run);
 });

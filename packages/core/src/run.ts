@@ -51,6 +51,8 @@ export type TicketWork = {
   verdict?: "Accepted" | "Rejected";
   /** Of the session on it. */
   recording?: RecordingName;
+  /** When the invented agent ends its work, in seconds of it. */
+  endsAfter?: number;
 };
 
 export type Ticket = {
@@ -63,6 +65,18 @@ export type Ticket = {
   whatToBuild: string;
   /** Absent until it starts. */
   work?: TicketWork;
+  /** The latest its session has asked. */
+  permission?: PermissionRequest;
+};
+
+/** An agent asks before an action, and waits for the developer. */
+export type PermissionRequest = {
+  /** What it wants to do, such as "write a file". */
+  wants: string;
+  /** Where: the file or the folder. */
+  where: string;
+  /** Absent while it waits. */
+  chosen?: "allowed" | "denied";
 };
 
 /** A question the planning agent asks about the idea. */
@@ -147,18 +161,45 @@ export function openBlockers(run: Run, ticket: Ticket): number[] {
   );
 }
 
-const stepsAndTickets = (run: Run) => [...run.steps, ...run.tickets];
+/** A step or a ticket that waits for the developer. */
+export type WaitingItem =
+  | { kind: "step"; name: Step["name"] }
+  | {
+      kind: "ticket";
+      number: number;
+      title: string;
+      /** It waits for its permission request to be answered. */
+      permission: boolean;
+    };
+
+/** All of the run that waits for the developer: steps, then tickets by number. */
+export function waitingItems(run: Run): WaitingItem[] {
+  const steps = run.steps
+    .filter((step) => step.status === "waiting")
+    .map((step): WaitingItem => ({ kind: "step", name: step.name }));
+  const tickets = run.tickets
+    .filter((ticket) => ticket.status === "waiting")
+    .sort((a, b) => a.number - b.number)
+    .map(
+      ({ number, title, permission }): WaitingItem => ({
+        kind: "ticket",
+        number,
+        title,
+        permission: permission !== undefined && !permission.chosen,
+      }),
+    );
+  return [...steps, ...tickets];
+}
 
 /** How many of the run's steps and tickets wait for the developer. */
 export function waitingCount(run: Run): number {
-  return stepsAndTickets(run).filter((item) => item.status === "waiting")
-    .length;
+  return waitingItems(run).length;
 }
 
 /** What the run is doing as a whole. Waiting for the developer comes first. */
 export function runActivity(run: Run): "waiting" | "running" | "idle" {
   if (waitingCount(run) > 0) return "waiting";
-  const running = stepsAndTickets(run).some(
+  const running = [...run.steps, ...run.tickets].some(
     (item) => item.status === "running",
   );
   return running ? "running" : "idle";

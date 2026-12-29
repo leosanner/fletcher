@@ -4,6 +4,7 @@
 // recording show all a ticket says happened: #21 replays the subagent, and not
 // the stopped turn.
 import { proposeTickets } from "./approvals";
+import { acceptTicket, askPermission, passTime } from "./implementation";
 import { askRound, finishQuestions } from "./questions";
 import type { Answer, Model, Prd, Question, Run, Step, Ticket } from "./run";
 import { stepStatus, withStep } from "./steps";
@@ -209,21 +210,89 @@ function exampleTickets(spec: number) {
   ] satisfies Parameters<typeof proposeTickets>[1];
 }
 
-/** Gives each running ticket a session to show, of its model's provider. */
+/** How long the invented agent works on a ticket, in seconds. */
+const workSeconds = 30;
+
+/**
+ * Gives each running ticket what the invented agent needs for it: a session to
+ * show, of its model's provider, and a time to end at.
+ */
 function withSessions(run: Run): Run {
   const session = (ticket: Ticket) =>
     ticket.model.provider === "Codex" ? "codex/fix-bug" : "claude/fix-bug";
   return {
     ...run,
-    tickets: run.tickets.map((ticket) =>
-      ticket.status === "running" && ticket.work && !ticket.work.recording
-        ? {
-            ...ticket,
-            work: { ...ticket.work, recording: session(ticket) },
-          }
-        : ticket,
-    ),
+    tickets: run.tickets.map((ticket) => {
+      const { work } = ticket;
+      if (ticket.status !== "running" || !work) return ticket;
+      if (work.recording && work.endsAfter !== undefined) return ticket;
+      return {
+        ...ticket,
+        work: {
+          ...work,
+          recording: work.recording ?? session(ticket),
+          endsAfter: work.endsAfter ?? work.seconds + workSeconds,
+        },
+      };
+    }),
   };
+}
+
+/**
+ * What two of the tickets of an invented spec ask, by their place in it, and
+ * after how many seconds. Codex never asks.
+ */
+const exampleRequests: Record<
+  number,
+  { after: number; wants: string; where: string }
+> = {
+  2: {
+    after: 6,
+    wants: "run a command outside this ticket’s worktree",
+    where: "npm run preview, in ~/shared/emails",
+  },
+  3: {
+    after: 9,
+    wants: "write a file outside this ticket’s worktree",
+    where: "~/shared/emails/invite.html",
+  },
+};
+
+/** What the invented agent does with a running ticket at this second of work. */
+function exampleWork(run: Run, ticket: Ticket): Run {
+  const { number, model, permission, work } = ticket;
+  if (ticket.status !== "running" || !work) return run;
+  const asks = run.prd && exampleRequests[number - run.prd.spec];
+  // A ticket that was under way before is past the second to ask at.
+  if (
+    asks &&
+    !permission &&
+    model.provider === "Claude" &&
+    work.seconds === asks.after
+  ) {
+    return askPermission(run, number, asks);
+  }
+  if (work.endsAfter === undefined || work.seconds < work.endsAfter) return run;
+  return acceptTicket(run, number, {
+    commits: work.commits + 2,
+    tokens: 30_000 + work.seconds * 40,
+  });
+}
+
+/**
+ * One second of the invented implementation: the work goes on, a ticket may ask
+ * for a permission, and the orchestrator judges what has ended.
+ */
+export function exampleMoment(run: Run): Run {
+  if (stepStatus(run, "Implementation") !== "running") return run;
+  const later = passTime(run, 1);
+  if (later === run) return run;
+  return withSessions(
+    later.tickets.reduce((next, { number }) => {
+      const ticket = next.tickets.find((one) => one.number === number);
+      return ticket ? exampleWork(next, ticket) : next;
+    }, later),
+  );
 }
 
 /**
@@ -333,6 +402,10 @@ export const exampleRuns: Run[] = [
         number: 15,
         title: "Accept invite page",
         status: "waiting",
+        permission: {
+          wants: "write a file outside this ticket’s worktree",
+          where: "~/shared/emails/invite.html",
+        },
         blockedBy: [13],
         model: sonnet,
         whatToBuild:

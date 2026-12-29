@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { FirstOpen } from "./components/FirstOpen";
 import { NewRun } from "./components/NewRun";
 import { Sidebar } from "./components/Sidebar";
@@ -11,6 +12,14 @@ export function App() {
   );
 
   const newRunOpen = useAppStore((state) => state.newRunOpen);
+  const tick = useAppStore((state) => state.tick);
+  const moving = useAppStore((state) => state.movingRuns.length > 0);
+  useEffect(() => {
+    if (!moving) return;
+    const clock = setInterval(tick, 1000);
+    return () => clearInterval(clock);
+  }, [moving, tick]);
+
   // The form for a new run takes the place of the selected run.
   const shown = newRunOpen ? undefined : run;
 

@@ -1,12 +1,7 @@
 // The approvals before implementation: of the PRD, and of the ticket map with
 // the models that build it.
-import {
-  type BuildSettings,
-  type Model,
-  openBlockers,
-  type Run,
-  type Ticket,
-} from "./run";
+import { readyTickets, startReady } from "./implementation";
+import type { BuildSettings, Model, Run, Ticket } from "./run";
 import { stepStatus, withStep } from "./steps";
 
 /** Sends the PRD back with what to change. A blank note asks for nothing. */
@@ -76,35 +71,17 @@ export function chooseBuildSettings(
 }
 
 /** The tickets that start as soon as the map is approved. */
-export function startsFirst(run: Run): number[] {
-  return run.tickets
-    .filter((ticket) => openBlockers(run, ticket).length === 0)
-    .map((ticket) => ticket.number)
-    .sort((a, b) => a - b)
-    .slice(0, run.buildSettings?.atOnce);
-}
+export const startsFirst = (run: Run): number[] => readyTickets(run);
 
 export function approveTicketMap(run: Run): Run {
   if (stepStatus(run, "Tickets") !== "waiting") return run;
-  const first = startsFirst(run);
-  const started: Run = {
-    ...run,
-    tickets: run.tickets.map((ticket) =>
-      first.includes(ticket.number)
-        ? {
-            ...ticket,
-            status: "running",
-            work: { seconds: 0, attempt: 1, commits: 0, tokens: "after-turn" },
-          }
-        : ticket,
-    ),
-  };
-  return withStep(
-    withStep(started, "Tickets", {
+  const approved = withStep(
+    withStep(run, "Tickets", {
       status: "done",
       summary: `${run.tickets.length} created`,
     }),
     "Implementation",
     { status: "running" },
   );
+  return startReady(approved);
 }

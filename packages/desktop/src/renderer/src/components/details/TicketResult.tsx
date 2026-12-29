@@ -5,8 +5,12 @@ import {
   type TicketWork,
   ticketBranch,
 } from "@fletcher/core";
+import { useAppStore } from "../../store";
+import { Button } from "../Button";
 import { duration, modelName } from "../canvas/format";
+import { ApprovalTitle } from "./ApprovalTitle";
 import { type Fact, FactList, tokensFact } from "./facts";
+import { permissionSentence } from "./permission";
 
 function subagentsFact({ count, notReported }: Subagents): Fact {
   return {
@@ -53,13 +57,52 @@ function reasons(work: TicketWork | undefined) {
 
 export function TicketResult({ run, ticket }: { run: Run; ticket: Ticket }) {
   const why = reasons(ticket.work);
+  const waits = ticket.permission !== undefined && !ticket.permission.chosen;
 
   return (
     <>
-      <FactList label="Facts" facts={factsOf(run, ticket)} />
+      {waits && <PermissionAsked run={run} ticket={ticket} />}
+      <div
+        className={waits ? "border-border-hairline border-t pt-5" : undefined}
+      >
+        <FactList label="Facts" facts={factsOf(run, ticket)} />
+      </div>
       {why && <Note title="Why some values are missing">{why}</Note>}
       <Note title="What to build">{ticket.whatToBuild}</Note>
     </>
+  );
+}
+
+/** The request a ticket waits on, to be allowed or denied. */
+function PermissionAsked({ run, ticket }: { run: Run; ticket: Ticket }) {
+  const answer = useAppStore((state) => state.answerPermission);
+  const { permission, model, number } = ticket;
+  if (!permission) return null;
+
+  return (
+    <section aria-label="Permission request" className="flex flex-col gap-3">
+      <ApprovalTitle>Permission request</ApprovalTitle>
+      <p>{permissionSentence(model, permission)}</p>
+      <p className="break-all font-mono text-mono text-text-muted">
+        {permission.where}
+      </p>
+      <div className="flex gap-2">
+        <Button
+          variant="filled"
+          className="flex-1"
+          onClick={() => answer(run.id, number, "allowed")}
+        >
+          Allow
+        </Button>
+        <Button
+          variant="outlined"
+          className="flex-1"
+          onClick={() => answer(run.id, number, "denied")}
+        >
+          Deny
+        </Button>
+      </div>
+    </section>
   );
 }
 

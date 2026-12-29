@@ -103,6 +103,11 @@ function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
   const revealSelected = useEffectEvent(() => {
     if (selected) reveal(selected);
   });
+  // What is chosen away from the canvas may be out of view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new selection is why to look.
+  useEffect(() => {
+    revealSelected();
+  }, [selected]);
   // The details take room from the canvas, which may hide what they are about.
   // Only a new width is a reason to look: before it, the old one is read.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new width is why to look again.
