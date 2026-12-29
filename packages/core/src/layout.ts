@@ -47,21 +47,27 @@ export function layoutTicketMap(
   tickets: Pick<Ticket, "number" | "blockedBy">[],
   sizes: TicketMapSizes,
 ): TicketMapLayout {
-  const blockers = blockersOf(tickets);
+  const blockers = withoutCircles(blockersOf(tickets));
   const ranks = rank(blockers);
   const { slots, links, width } = placeInRows(blockers, ranks, sizes);
   assignPorts(links, ranks, sizes);
-  const rowPitch = sizes.height + sizes.rowGap;
+  const lanes = assignLanes(links, ranks);
+  const tops = rowTops(Math.max(0, ...ranks.values()) + 1, lanes, sizes);
+  const top = (number: number) => tops[ranks.get(number) as number];
 
   return {
     width,
-    height: Math.max(0, ...ranks.values()) * rowPitch + sizes.height,
+    height: (tops.at(-1) as number) + sizes.height,
     tickets: [...slots].map(([number, slot]) => ({
       number,
       x: slot.x - sizes.width / 2,
-      y: (ranks.get(number) ?? 0) * rowPitch,
+      y: top(number),
     })),
-    links: route(links, ranks, sizes),
+    links: links.map((link) => ({
+      from: link.from,
+      to: link.to,
+      points: line(link, ranks, lanes, tops, sizes),
+    })),
   };
 }
 
@@ -75,6 +81,30 @@ function blockersOf(tickets: Pick<Ticket, "number" | "blockedBy">[]) {
         ticket.number,
         ticket.blockedBy.filter((blocker) => numbers.has(blocker)),
       ]),
+  );
+}
+
+/**
+ * Leaves out the link that closes a circle of blockers: in a circle no ticket
+ * could be placed below all its blockers.
+ */
+function withoutCircles(blockers: Map<number, number[]>) {
+  const kept = new Map<number, number[]>();
+  const following = new Set<number>();
+  const follow = (number: number) => {
+    if (kept.has(number)) return;
+    following.add(number);
+    const above = (blockers.get(number) ?? []).filter(
+      (blocker) => !following.has(blocker),
+    );
+    for (const blocker of above) follow(blocker);
+    following.delete(number);
+    kept.set(number, above);
+  };
+  for (const number of blockers.keys()) follow(number);
+  // In the order of the numbers again.
+  return new Map(
+    [...blockers.keys()].map((number) => [number, kept.get(number) ?? []]),
   );
 }
 
@@ -169,9 +199,14 @@ function spread<T>(
   return sorted.map((item, index) => [item, (index - center) * step]);
 }
 
-/** Links to tickets with one blocker leave it together, as one trunk. */
-function isTrunk(link: Link, links: Link[]) {
+/** Such links leave their blocker together, as one trunk. */
+function isOnlyBlocker(link: Link, links: Link[]) {
   return links.filter((other) => other.to === link.to).length === 1;
+}
+
+/** The gap, counted from the top, that a link's nth hop goes down. */
+function gapOf(link: Link, hop: number, ranks: Map<number, number>) {
+  return (ranks.get(link.from) as number) + hop;
 }
 
 /** Gives every vertical piece of line its own place across. */
@@ -202,13 +237,10 @@ function assignPorts(
     }
     return at;
   };
-  const gapOf = (link: Link, hop: number) =>
-    (ranks.get(link.from) as number) + hop;
-
   const tops = new Map<Link, number>();
   for (const from of new Set(links.map((link) => link.from))) {
     const outgoing = links.filter((link) => link.from === from);
-    const trunk = outgoing.filter((link) => isTrunk(link, links));
+    const trunk = outgoing.filter((link) => isOnlyBlocker(link, links));
     const ports = outgoing
       .filter((link) => !trunk.includes(link))
       .map((link) => [link]);
@@ -223,7 +255,7 @@ function assignPorts(
       trunk.length > 0 ? (port) => port[0] === trunk[0] : anchor,
       sizes,
     )) {
-      const x = claim(center + offset, [gapOf(port[0], 0)], port);
+      const x = claim(center + offset, [gapOf(port[0], 0, ranks)], port);
       for (const link of port) tops.set(link, x);
     }
   }
@@ -232,7 +264,7 @@ function assignPorts(
   for (const link of links) {
     let top = tops.get(link) as number;
     for (let hop = 0; hop < link.slots.length - 2; hop++) {
-      const gaps = [gapOf(link, hop), gapOf(link, hop + 1)];
+      const gaps = [gapOf(link, hop, ranks), gapOf(link, hop + 1, ranks)];
       const bottom = claim(link.slots[hop + 1].x, gaps, [link]);
       link.hops.push({ top, bottom });
       top = bottom;
@@ -252,7 +284,7 @@ function assignPorts(
       const last = link.hops.length - 1;
       link.hops[last].bottom = claim(
         center + offset,
-        [gapOf(link, last)],
+        [gapOf(link, last, ranks)],
         [link],
       );
     }
@@ -260,64 +292,66 @@ function assignPorts(
 }
 
 /**
- * Turns each link's verticals into a line, with its turns in the gaps between
- * rows. Every trunk and every other link turns at its own height.
+ * The turns of each gap, from the top down. Each trunk and each other link turns
+ * at a height of its own, so that no two run along each other sideways.
  */
-function route(
-  links: Link[],
-  ranks: Map<number, number>,
-  sizes: TicketMapSizes,
-): TicketMapLayout["links"] {
-  const turns = links.flatMap((link) =>
-    link.hops.flatMap((hop, index) =>
-      hop.top === hop.bottom
-        ? []
-        : [
-            {
-              gap: (ranks.get(link.from) as number) + index,
-              lane:
-                index === 0 && isTrunk(link, links)
-                  ? `from ${link.from}`
-                  : `${link.from} to ${link.to}`,
-              link,
-              index,
-            },
-          ],
-    ),
-  );
-  const rowPitch = sizes.height + sizes.rowGap;
-  const heightOfTurn = (link: Link, index: number) => {
-    const turn = turns.find((one) => one.link === link && one.index === index);
-    if (!turn) return undefined;
-    const lanes = [
-      ...new Set(
-        turns.filter((one) => one.gap === turn.gap).map((one) => one.lane),
-      ),
-    ];
-    return (
-      turn.gap * rowPitch +
-      sizes.height +
-      (sizes.rowGap * (lanes.indexOf(turn.lane) + 1)) / (lanes.length + 1)
-    );
-  };
-
-  return links.map((link) => {
-    const points: Point[] = [
-      {
-        x: link.hops[0].top,
-        y: (ranks.get(link.from) as number) * rowPitch + sizes.height,
-      },
-    ];
+function assignLanes(links: Link[], ranks: Map<number, number>) {
+  /** Keyed by the blocker for a trunk, by the link itself otherwise. */
+  const lanes = new Map<number, Map<number | Link, Set<Link>>>();
+  for (const link of links) {
     for (const [index, hop] of link.hops.entries()) {
-      const y = heightOfTurn(link, index);
-      if (y !== undefined) {
-        points.push({ x: hop.top, y }, { x: hop.bottom, y });
-      }
+      if (hop.top === hop.bottom) continue;
+      const gap = gapOf(link, index, ranks);
+      const inGap = lanes.get(gap) ?? new Map<number | Link, Set<Link>>();
+      lanes.set(gap, inGap);
+      const key = index === 0 && isOnlyBlocker(link, links) ? link.from : link;
+      inGap.set(key, (inGap.get(key) ?? new Set()).add(link));
     }
-    points.push({
-      x: link.hops.at(-1)?.bottom as number,
-      y: (ranks.get(link.to) as number) * rowPitch,
-    });
-    return { from: link.from, to: link.to, points };
+  }
+  return new Map([...lanes].map(([gap, inGap]) => [gap, [...inGap.values()]]));
+}
+
+/** Where each row starts. A gap with many turns is made taller to hold them. */
+function rowTops(
+  rows: number,
+  lanes: Map<number, Set<Link>[]>,
+  sizes: TicketMapSizes,
+) {
+  const tops = [0];
+  for (let gap = 0; gap < rows - 1; gap++) {
+    const needed = ((lanes.get(gap)?.length ?? 0) + 1) * clearance;
+    tops.push(tops[gap] + sizes.height + Math.max(sizes.rowGap, needed));
+  }
+  return tops;
+}
+
+/** A link's line: down its verticals, turning in its lane of each gap. */
+function line(
+  link: Link,
+  ranks: Map<number, number>,
+  lanes: Map<number, Set<Link>[]>,
+  tops: number[],
+  sizes: TicketMapSizes,
+): Point[] {
+  const points: Point[] = [
+    {
+      x: link.hops[0].top,
+      y: tops[ranks.get(link.from) as number] + sizes.height,
+    },
+  ];
+  for (const [index, hop] of link.hops.entries()) {
+    if (hop.top === hop.bottom) continue;
+    const gap = gapOf(link, index, ranks);
+    const inGap = lanes.get(gap) as Set<Link>[];
+    const lane = inGap.findIndex((turning) => turning.has(link));
+    const start = tops[gap] + sizes.height;
+    const y =
+      start + ((tops[gap + 1] - start) * (lane + 1)) / (inGap.length + 1);
+    points.push({ x: hop.top, y }, { x: hop.bottom, y });
+  }
+  points.push({
+    x: link.hops.at(-1)?.bottom as number,
+    y: tops[ranks.get(link.to) as number],
   });
+  return points;
 }

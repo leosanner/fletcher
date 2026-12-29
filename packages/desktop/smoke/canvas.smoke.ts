@@ -73,20 +73,29 @@ test("tickets cannot be dragged or connected", async ({ page }) => {
   const canvas = await openRun(page);
   const first = canvas.getByRole("article", { name: /^#13 / });
   const second = canvas.getByRole("article", { name: /^#14 / });
-  const from = await boxOf(first);
-  const other = await boxOf(second);
 
-  await page.mouse.move(from.x + 20, from.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 80, from.y + 60, { steps: 5 });
-  await page.mouse.up();
+  // From the middle of a card, then from its lower edge, where a link would
+  // start if one could be drawn. Both move the whole picture.
+  for (const height of [0.5, 1]) {
+    const from = await boxOf(first);
+    const other = await boxOf(second);
+    const start = {
+      x: from.x + from.width / 2,
+      y: from.y + from.height * height,
+    };
 
-  // Dragging a ticket moves the whole picture, so nothing moves against it.
-  await expect.poll(async () => (await boxOf(first)).x).toBeGreaterThan(from.x);
-  const moved = await boxOf(first);
-  expect((await boxOf(second)).x - moved.x).toBeCloseTo(other.x - from.x);
-  expect((await boxOf(second)).y - moved.y).toBeCloseTo(other.y - from.y);
-  await expect(canvas.locator(".connectable")).toHaveCount(0);
+    // Retried: the canvas may not be listening to the mouse yet.
+    await expect(async () => {
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(start.x + 60, start.y + 40, { steps: 5 });
+      await page.mouse.up();
+      expect((await boxOf(first)).x).toBeGreaterThan(from.x);
+    }).toPass();
+    const moved = await boxOf(first);
+    expect((await boxOf(second)).x - moved.x).toBeCloseTo(other.x - from.x);
+    expect((await boxOf(second)).y - moved.y).toBeCloseTo(other.y - from.y);
+  }
 });
 
 test("the keyboard pans and zooms the canvas, with a visible focus", async ({

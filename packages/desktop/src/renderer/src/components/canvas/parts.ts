@@ -27,7 +27,7 @@ function withProgress(run: Run) {
 }
 
 /** A run as the nodes and edges of the canvas. */
-export function runGraph(run: Run): {
+export function canvasParts(run: Run): {
   nodes: CanvasNode[];
   edges: LinkEdgeType[];
 } {
@@ -84,8 +84,9 @@ export function runGraph(run: Run): {
       ariaLabel: `#${from} blocks #${to}`,
       data: {
         points: points.map(({ x, y }) => ({ x: left + x, y: map.y + y })),
-        satisfied: run.tickets.some(
-          (ticket) => ticket.number === from && ticket.status === "done",
+        satisfied: !ticketNodes.some(
+          ({ data }) =>
+            data.ticket.number === to && data.openBlockers.includes(from),
         ),
       },
     }),

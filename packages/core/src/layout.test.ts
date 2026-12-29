@@ -68,6 +68,13 @@ test("a ticket with two blockers is below both and entered twice", () => {
   expect(new Set(ends.map((end) => end?.x)).size).toBe(2);
 });
 
+// GitHub should not allow it, but it must not take the app down.
+test("tickets that block each other are still placed", () => {
+  const layout = lay({ 1: [2], 2: [1] });
+
+  expect(layout.tickets).toHaveLength(2);
+});
+
 type Point = { x: number; y: number };
 
 const segments = (points: Point[]) =>
@@ -104,6 +111,17 @@ const awkwardMaps: Record<string, Record<number, number[]>> = {
     6: [5, 2],
   },
   "many blockers": { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [1, 2, 3, 4, 5] },
+  "more turns than a gap has room for": {
+    1: [],
+    2: [1],
+    3: [1],
+    4: [2, 3],
+    5: [1, 3],
+    6: [1, 2, 4, 5],
+    7: [1, 2, 3, 4, 5],
+    8: [1, 2, 3, 4, 5, 7],
+    9: [1, 2, 3, 4, 5, 7, 8],
+  },
 };
 
 for (const [name, map] of Object.entries(awkwardMaps)) {

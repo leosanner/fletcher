@@ -1,10 +1,10 @@
 import type { Run } from "@fletcher/core";
 import { ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import type { KeyboardEvent } from "react";
+import { type KeyboardEvent, useMemo } from "react";
 import { Button } from "./Button";
-import { runGraph } from "./canvas/graph";
 import { LinkEdge } from "./canvas/LinkEdge";
 import { OrchestratorNode } from "./canvas/OrchestratorNode";
+import { canvasParts } from "./canvas/parts";
 import { StepNode } from "./canvas/StepNode";
 import { TicketNode } from "./canvas/TicketNode";
 
@@ -36,7 +36,7 @@ export function Canvas({ run }: { run: Run }) {
 
 function RunCanvas({ run }: { run: Run }) {
   const flow = useReactFlow();
-  const { nodes, edges } = runGraph(run);
+  const { nodes, edges } = useMemo(() => canvasParts(run), [run]);
   const fit = () => flow.fitView({ padding: "24px", maxZoom: 1 });
 
   const onKeyDown = (event: KeyboardEvent) => {
