@@ -237,3 +237,21 @@ test("a stopped ticket has no tokens to report, and says why", () => {
   // What was reported stays.
   expect(stopRun(failedTwice(underWay())).tickets[1].work?.tokens).toBe(100);
 });
+
+test("stopping the run also ends a ticket that waits for a place", () => {
+  // With one place, #3 takes it while #2 waits to be tried again.
+  const queued = tryAgain(failedTwice(underWay(1)), 2, "");
+  const run = stopRun(queued);
+  expect(run.tickets[1]).toMatchObject({
+    status: "failed",
+    problem: { kind: "stopped" },
+    work: {
+      tokens: {
+        notReported:
+          "It was stopped before its turn ended, so no tokens were reported.",
+      },
+    },
+  });
+  // What never started stays as it was.
+  expect(run.tickets[3].status).toBe("blocked");
+});

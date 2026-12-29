@@ -213,7 +213,9 @@ export function stopRun(run: Run): Run {
     tickets: run.tickets.map((ticket) =>
       ticket.status === "running" ||
       ticket.status === "waiting" ||
-      ticket.status === "failed"
+      ticket.status === "failed" ||
+      // Tried again, it still waits for a place.
+      (ticket.status === "blocked" && ticket.work)
         ? {
             ...ticket,
             status: "failed",
