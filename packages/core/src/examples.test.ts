@@ -6,6 +6,7 @@ import {
   chooseBuildSettings,
 } from "./approvals";
 import { exampleMoment, exampleReply, exampleRuns } from "./examples";
+import { approveDocs, askForDocChanges } from "./finish";
 import { answerPermission } from "./implementation";
 import { answerText, askRound, sendRound, startRun } from "./questions";
 import { type Model, type Run, waitingItems } from "./run";
@@ -193,4 +194,64 @@ test("a ticket that was under way ends some time from where it is", () => {
 test("nothing happens to a run with nothing running", () => {
   const run = exampleReply(approvePrd(atPrd()));
   expect(exampleMoment(run)).toBe(run);
+});
+
+/** A new run, all its tickets done, with its docs waiting. */
+function atDocs() {
+  let run = after(building(), 45);
+  run = answerPermission(run, 52, "allowed");
+  run = answerPermission(run, 53, "allowed");
+  return after(run, 120);
+}
+
+test("the example agent writes the docs once the tickets are done", () => {
+  const run = atDocs();
+  expect(step(run, "Document")).toMatchObject({
+    status: "waiting",
+    summary: "Review docs",
+  });
+  expect(run.docs?.files.map((file) => file.name)).toEqual([
+    "README.md",
+    "technical.md",
+    "CHANGELOG.md",
+  ]);
+  expect(run.docs?.files[0].text).toContain("## Sending an invite");
+  expect(exampleMoment(run)).toBe(run);
+});
+
+test("the example agent revises the docs it is asked to change", () => {
+  const run = exampleReply(askForDocChanges(atDocs(), "Name the roles."));
+  expect(step(run, "Document")?.status).toBe("waiting");
+  expect(run.docs?.files[0].text).toContain(
+    "## Changes you asked for\n\n- Name the roles.",
+  );
+  const again = exampleReply(askForDocChanges(run, "Shorter."));
+  expect(again.docs?.files[0].text).toContain("- Name the roles.\n- Shorter.");
+  expect(again.docs?.files[0].text.match(/## Changes/g)).toHaveLength(1);
+});
+
+test("the example agent opens the pull request, and its checks pass", () => {
+  let run = exampleReply(approveDocs(atDocs()));
+  expect(run.pr).toMatchObject({
+    number: 56,
+    title: "feat: add let admins invite people by email",
+    spec: 50,
+    into: "main",
+  });
+  expect(step(run, "PR")?.summary).toBe("0/4 checks");
+  run = after(run, 5);
+  expect(step(run, "PR")?.summary).toBe("1/4 checks");
+  run = after(run, 15);
+  expect(step(run, "PR")?.summary).toBe("4/4 checks");
+  expect(exampleMoment(run)).toBe(run);
+});
+
+test("an example run without a PRD finishes with docs of its own tickets", () => {
+  const csv = exampleRuns.find((run) => run.id === "export-to-csv");
+  if (!csv) throw new Error("It is not there");
+  const written = after(exampleReply(csv), 120);
+  expect(written.docs?.files[0].text).toContain("## Write the CSV file");
+  const open = exampleReply(approveDocs(written));
+  // Its spec is #20, its tickets #21 to #23.
+  expect(open.pr).toMatchObject({ number: 24, spec: 20 });
 });

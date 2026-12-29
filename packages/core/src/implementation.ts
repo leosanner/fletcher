@@ -87,11 +87,29 @@ export function acceptTicket(
   return finishIfDone(next);
 }
 
-/** The implementation is done when no ticket is left to do. */
-export const finishIfDone = (run: Run): Run =>
-  run.tickets.every((one) => one.status === "done" || one.status === "skipped")
-    ? withStep(run, "Implementation", { status: "done" })
+/** The implementation is done when no ticket is left to do; the docs follow. */
+export function finishIfDone(run: Run): Run {
+  const left = run.tickets.some(
+    (one) => one.status !== "done" && one.status !== "skipped",
+  );
+  if (left) return run;
+  const count = run.tickets.length;
+  const all = count > 1 && run.tickets.every((one) => one.status === "done");
+  const judged = all
+    ? {
+        ...run,
+        orchestrator: {
+          ...run.orchestrator,
+          verdict: `Accepted all ${count}`,
+        },
+      }
     : run;
+  return withStep(
+    withStep(judged, "Implementation", { status: "done" }),
+    "Document",
+    { status: "running" },
+  );
+}
 
 /** The work on the running tickets goes on. */
 export function passTime(run: Run, seconds: number): Run {

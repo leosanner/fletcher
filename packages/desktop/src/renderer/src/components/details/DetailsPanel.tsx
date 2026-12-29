@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { type Selection, selectionId, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
+import { DocsResult } from "./Docs";
 import { PrdResult } from "./Prd";
+import { PrResult } from "./PrResult";
 import { Questions } from "./Questions";
 import { NoSession, SessionView } from "./SessionView";
 import { TicketMapResult } from "./TicketMapResult";
@@ -163,7 +165,7 @@ function describeStep(run: Run, name: Step["name"]) {
     result: nothingYet,
     session: <NoSession />,
   };
-  const { questions, prd, buildSettings } = run;
+  const { questions, prd, buildSettings, docs, pr } = run;
   // The questions go by who asks them.
   if (name === "Questions" && questions) {
     return {
@@ -186,6 +188,21 @@ function describeStep(run: Run, name: Step["name"]) {
       above: `Milestone ${run.title}`,
       title: "Ticket map",
       result: <TicketMapResult run={run} settings={buildSettings} />,
+    };
+  }
+  if (name === "Document" && docs) {
+    return {
+      ...step,
+      above: `docs/features/${run.branch.replace(/^feat\//, "")}`,
+      result: <DocsResult run={run} docs={docs} />,
+    };
+  }
+  if (name === "PR" && pr) {
+    return {
+      ...step,
+      above: `#${pr.number}`,
+      title: pr.title,
+      result: <PrResult run={run} pr={pr} />,
     };
   }
   return step;

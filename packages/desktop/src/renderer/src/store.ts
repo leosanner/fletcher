@@ -5,9 +5,11 @@ import {
   type Answer,
   answerPermission,
   answerQuestion,
+  approveDocs,
   approvePrd,
   approveTicketMap,
   askForChanges,
+  askForDocChanges,
   type BuildChange,
   chooseBuildSettings,
   exampleAccounts,
@@ -42,6 +44,25 @@ export const selectionId = (selection: Selection) =>
   selection.kind === "step" ? selection.name : String(selection.number);
 
 export const planningModel: Model = { provider: "Claude", name: "Opus" };
+
+/** The steps whose work the developer approves or sends back with a note. */
+export type Reviewed = "PRD" | "Document";
+
+export const changeNoteKey = (runId: string, step: Reviewed) =>
+  `${runId}/${step}`;
+
+/** What approving and sending back do, and what there is to see next. */
+const reviews = {
+  PRD: { approve: approvePrd, sendBack: askForChanges, next: "Tickets" },
+  Document: { approve: approveDocs, sendBack: askForDocChanges, next: "PR" },
+} satisfies Record<
+  Reviewed,
+  {
+    approve: (run: Run) => Run;
+    sendBack: (run: Run, note: string) => Run;
+    next: Step["name"];
+  }
+>;
 
 /** These steps have much to read, so their details open expanded. */
 const opensExpanded: Step["name"][] = ["Questions", "PRD", "Document"];
@@ -81,11 +102,15 @@ type AppState = {
   startRun: (project: string, idea: string) => void;
   answer: (runId: string, number: number, answer?: Answer) => void;
   sendRound: (runId: string) => void;
-  approvePrd: (runId: string) => void;
-  /** What is being written about each PRD. Absent while nothing is. */
+  approve: (runId: string, step: Reviewed) => void;
+  /** What is being written about each review. Absent while nothing is. */
   changeNotes: Record<string, string | undefined>;
-  setChangeNote: (runId: string, note: string | undefined) => void;
-  sendChangeNote: (runId: string) => void;
+  setChangeNote: (
+    runId: string,
+    step: Reviewed,
+    note: string | undefined,
+  ) => void;
+  sendChangeNote: (runId: string, step: Reviewed) => void;
   chooseBuildSettings: (runId: string, change: BuildChange) => void;
   approveTicketMap: (runId: string) => void;
   answerPermission: (
@@ -295,28 +320,39 @@ export const useAppStore = create<AppState>()((set, get) => ({
         ...(nextRound ? {} : stepDetails("PRD")),
       };
     }),
-  approvePrd: (runId) =>
+  approve: (runId, step) =>
     set((state) => ({
       runs: updateRun(state.runs, runId, (run) =>
-        exampleReply(approvePrd(run)),
+        exampleReply(reviews[step].approve(run)),
       ),
+      // The pull request's checks go on from here.
+      movingRuns:
+        step === "Document"
+          ? withMoving(state.movingRuns, runId)
+          : state.movingRuns,
       showResult: true,
-      // The map is what there is to see next.
-      ...stepDetails("Tickets"),
+      ...stepDetails(reviews[step].next),
     })),
   changeNotes: {},
-  setChangeNote: (runId, note) =>
+  setChangeNote: (runId, step, note) =>
     set((state) => ({
-      changeNotes: { ...state.changeNotes, [runId]: note },
+      changeNotes: {
+        ...state.changeNotes,
+        [changeNoteKey(runId, step)]: note,
+      },
     })),
-  sendChangeNote: (runId) =>
-    set((state) => ({
-      runs: updateRun(state.runs, runId, (run) =>
-        exampleReply(askForChanges(run, state.changeNotes[runId] ?? "")),
-      ),
-      changeNotes: { ...state.changeNotes, [runId]: undefined },
-      showResult: true,
-    })),
+  sendChangeNote: (runId, step) =>
+    set((state) => {
+      const key = changeNoteKey(runId, step);
+      const note = state.changeNotes[key] ?? "";
+      return {
+        runs: updateRun(state.runs, runId, (run) =>
+          exampleReply(reviews[step].sendBack(run, note)),
+        ),
+        changeNotes: { ...state.changeNotes, [key]: undefined },
+        showResult: true,
+      };
+    }),
   chooseBuildSettings: (runId, change) =>
     set((state) => ({
       runs: updateRun(state.runs, runId, (run) =>

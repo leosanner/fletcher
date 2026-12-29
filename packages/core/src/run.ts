@@ -139,6 +139,33 @@ export type Prd = {
   changesAsked: string[];
 };
 
+/** A markdown file the Document step wrote or changed. */
+export type DocFile = {
+  name: string;
+  change: "new" | "updated";
+  text: string;
+};
+
+/** What the Document step leads to, to be approved. */
+export type Docs = {
+  files: DocFile[];
+  /** What the developer asked to change, the first note first. */
+  changesAsked: string[];
+};
+
+export type PullRequest = {
+  number: number;
+  title: string;
+  /** The number of the spec's issue. */
+  spec: number;
+  /** The branch it is to be merged into. */
+  into: string;
+  commits: number;
+  checks: { name: string; passed: boolean }[];
+  /** How long it has been open, as far as anyone has counted. */
+  seconds: number;
+};
+
 /** How the tickets are to be built, chosen when approving their map. */
 export type BuildSettings = {
   implementer: Model;
@@ -165,6 +192,10 @@ export type Run = {
   prd?: Prd;
   /** Absent until there is a ticket map. */
   buildSettings?: BuildSettings;
+  /** Absent until the docs are written. */
+  docs?: Docs;
+  /** Absent until the pull request is open. */
+  pr?: PullRequest;
   /** The developer ended it: nothing more happens in it. */
   stopped?: boolean;
 };
