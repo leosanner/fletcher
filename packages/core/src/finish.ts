@@ -1,7 +1,7 @@
 // What follows the implementation: the docs, to be approved, and the pull
 // request, which is merged on GitHub.
 import type { DocFile, PullRequest, Run } from "./run";
-import { stepStatus, withStep } from "./steps";
+import { sendBack, stepStatus, withStep } from "./steps";
 
 /** The docs are written, or written again, and wait for the developer. */
 export function writeDocs(run: Run, files: DocFile[]): Run {
@@ -13,16 +13,9 @@ export function writeDocs(run: Run, files: DocFile[]): Run {
   });
 }
 
-/** Sends the docs back with what to change. A blank note asks for nothing. */
-export function askForDocChanges(run: Run, note: string): Run {
-  const asked = note.trim();
-  if (!asked || !run.docs || stepStatus(run, "Document") !== "waiting")
-    return run;
-  const changesAsked = [...run.docs.changesAsked, asked];
-  return withStep({ ...run, docs: { ...run.docs, changesAsked } }, "Document", {
-    status: "running",
-  });
-}
+/** Sends the docs back with what to change. */
+export const askForDocChanges = (run: Run, note: string): Run =>
+  sendBack(run, "docs", "Document", note);
 
 /** The docs are kept, and the pull request is opened next. */
 export function approveDocs(run: Run): Run {

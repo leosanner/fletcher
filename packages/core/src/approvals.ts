@@ -2,17 +2,11 @@
 // the models that build it.
 import { startReady } from "./implementation";
 import type { BuildSettings, Model, Run, Ticket } from "./run";
-import { stepStatus, withStep } from "./steps";
+import { sendBack, stepStatus, withStep } from "./steps";
 
-/** Sends the PRD back with what to change. A blank note asks for nothing. */
-export function askForChanges(run: Run, note: string): Run {
-  const asked = note.trim();
-  if (!asked || !run.prd || stepStatus(run, "PRD") !== "waiting") return run;
-  const changesAsked = [...run.prd.changesAsked, asked];
-  return withStep({ ...run, prd: { ...run.prd, changesAsked } }, "PRD", {
-    status: "running",
-  });
-}
+/** Sends the PRD back with what to change. */
+export const askForChanges = (run: Run, note: string): Run =>
+  sendBack(run, "prd", "PRD", note);
 
 /** The PRD is agreed on, and is now split into tickets. */
 export function approvePrd(run: Run): Run {
