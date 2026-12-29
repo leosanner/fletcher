@@ -7,7 +7,7 @@ import {
   finishQuestions,
   sendRound,
   startRun,
-} from "./interview";
+} from "./questions";
 import { type Run, runActivity, waitingCount } from "./run";
 
 const opus = { provider: "Claude", name: "Opus" } as const;
@@ -56,6 +56,13 @@ test("a new run is named after its idea and has done nothing yet", () => {
   ]);
 });
 
+test("an idea of punctuation alone still names its run", () => {
+  expect(started(" ... ")).toMatchObject({
+    title: "...",
+    branch: "feat/new-run",
+  });
+});
+
 test("a round of questions waits for the developer", () => {
   const run = asked();
   expect(step(run, "Questions")).toMatchObject({
@@ -67,7 +74,7 @@ test("a round of questions waits for the developer", () => {
 });
 
 test("an answer can be accepted, written or taken back before sending", () => {
-  const answered = (run: Run) => run.interview?.open?.map(answerText);
+  const answered = (run: Run) => run.questions?.open?.map(answerText);
   let run = answerQuestion(asked(), 1, { accepted: true });
   expect(answered(run)).toEqual(["Recommendation 1.", undefined]);
 
@@ -84,8 +91,8 @@ test("sending accepts what is unanswered and keeps what is written", () => {
   run = answerQuestion(run, 2, { written: " " });
   run = sendRound(run);
 
-  expect(run.interview?.open).toBeNull();
-  expect(run.interview?.answered.map((round) => round.map(answerText))).toEqual(
+  expect(run.questions?.open).toBeNull();
+  expect(run.questions?.answered.map((round) => round.map(answerText))).toEqual(
     [["My own.", "Recommendation 2."]],
   );
   expect(step(run, "Questions")?.status).toBe("running");
@@ -111,16 +118,16 @@ test("after the last round the PRD waits for the developer", () => {
 
 test("the example agent asks two rounds and then writes the PRD", () => {
   let run = exampleReply(started());
-  expect(run.interview?.open?.map((one) => one.number)).toEqual([
+  expect(run.questions?.open?.map((one) => one.number)).toEqual([
     1, 2, 3, 4, 5,
   ]);
   run = exampleReply(sendRound(run));
-  expect(run.interview?.open?.map((one) => one.number)).toEqual([6, 7, 8, 9]);
+  expect(run.questions?.open?.map((one) => one.number)).toEqual([6, 7, 8, 9]);
   run = exampleReply(sendRound(run));
   expect(step(run, "Questions")?.summary).toBe("9 answered");
   expect(step(run, "PRD")).toMatchObject({
     status: "waiting",
-    summary: "Spec #12",
+    summary: "Spec #50",
   });
 });
 
@@ -131,8 +138,8 @@ test("the example agent says nothing while a round waits", () => {
 
 test("the main example run shows what its questions were answered", () => {
   const main = exampleRuns.find((run) => run.id === "user-invites");
-  expect(main?.interview?.answered.flat()).toHaveLength(9);
-  expect(main?.interview?.answered[1].map(answerText)).toContain(
+  expect(main?.questions?.answered.flat()).toHaveLength(9);
+  expect(main?.questions?.answered[1].map(answerText)).toContain(
     "3 days. Our customers are strict about this.",
   );
 });

@@ -1,4 +1,4 @@
-import { answerText, type Interview, type Round } from "@fletcher/core";
+import { answerText, type QuestionRounds, type Round } from "@fletcher/core";
 import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useAppStore } from "../../store";
@@ -8,18 +8,20 @@ import { StatusMark } from "../StatusMark";
 /** The round that waits to be sent, and beside it the rounds sent before. */
 export function Questions({
   runId,
-  interview,
+  questions,
 }: {
   runId: string;
-  interview: Interview;
+  questions: QuestionRounds;
 }) {
-  const { answered, open } = interview;
+  const { answered, open } = questions;
+  // Collapsed, there is no room for the two side by side.
+  const expanded = useAppStore((state) => state.detailsExpanded);
 
   return (
     <div
       className={
         // Sent rounds step aside for the one to answer, the latest on top.
-        open && answered.length > 0
+        expanded && open && answered.length > 0
           ? "grid grid-cols-[minmax(0,620px)_minmax(200px,1fr)] items-start gap-12"
           : "flex max-w-155 flex-col gap-8"
       }
@@ -100,7 +102,8 @@ function OpenQuestion({
     question.answer && "written" in question.answer
       ? question.answer.written
       : "";
-  const own = written.trim() !== "";
+  // A blank field answers nothing.
+  const own = !accepted && answerText(question) !== undefined;
 
   return (
     <li

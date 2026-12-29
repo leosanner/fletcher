@@ -1,24 +1,16 @@
 // The Questions step: what starting a run, answering and sending change.
-import type {
-  Answer,
-  Interview,
-  Model,
-  Question,
-  Round,
-  Run,
-  Step,
+import {
+  type Answer,
+  type Model,
+  type Question,
+  type QuestionRounds,
+  type Round,
+  type Run,
+  type Step,
+  stepNames,
 } from "./run";
 
-const stepNames: Step["name"][] = [
-  "Questions",
-  "PRD",
-  "Tickets",
-  "Implementation",
-  "Document",
-  "PR",
-];
-
-/** A title ends at the last whole word within this many characters. */
+/** A title takes whole words up to this many characters, and always one. */
 const titleLength = 40;
 
 function titleOf(idea: string) {
@@ -28,7 +20,8 @@ function titleOf(idea: string) {
     if (`${title} ${word}`.length > titleLength) break;
     title = `${title} ${word}`;
   }
-  return title.replace(/[.,:;!?]+$/, "");
+  // An idea of punctuation alone is still the only name there is.
+  return title.replace(/[.,:;!?]+$/, "") || title;
 }
 
 const slug = (title: string) =>
@@ -66,7 +59,7 @@ export function startRun({
       status: name === "Questions" ? "running" : "blocked",
     })),
     tickets: [],
-    interview: { model, answered: [], open: null },
+    questions: { model, answered: [], open: null },
   };
 }
 
@@ -87,13 +80,13 @@ const withStep = (run: Run, name: Step["name"], change: Partial<Step>) => ({
   ),
 });
 
-const withInterview = (run: Run, change: Partial<Interview>): Run =>
-  run.interview ? { ...run, interview: { ...run.interview, ...change } } : run;
+const withQuestions = (run: Run, change: Partial<QuestionRounds>): Run =>
+  run.questions ? { ...run, questions: { ...run.questions, ...change } } : run;
 
 /** The agent asks a round, which then waits for the developer. */
 export function askRound(run: Run, questions: Round): Run {
-  const round = (run.interview?.answered.length ?? 0) + 1;
-  return withStep(withInterview(run, { open: questions }), "Questions", {
+  const round = (run.questions?.answered.length ?? 0) + 1;
+  return withStep(withQuestions(run, { open: questions }), "Questions", {
     status: "waiting",
     summary: `Round ${round}`,
   });
@@ -105,9 +98,9 @@ export function answerQuestion(
   number: number,
   answer: Answer | undefined,
 ): Run {
-  const open = run.interview?.open;
+  const open = run.questions?.open;
   if (!open) return run;
-  return withInterview(run, {
+  return withQuestions(run, {
     open: open.map((question) =>
       question.number === number ? { ...question, answer } : question,
     ),
@@ -116,7 +109,7 @@ export function answerQuestion(
 
 /** Accepts the recommendation for what is unanswered, and sends the round. */
 export function sendRound(run: Run): Run {
-  const { open, answered } = run.interview ?? {};
+  const { open, answered } = run.questions ?? {};
   if (!open || !answered) return run;
   const sent: Round = open.map((question) =>
     answerText(question) === undefined
@@ -124,7 +117,7 @@ export function sendRound(run: Run): Run {
       : question,
   );
   return withStep(
-    withInterview(run, { answered: [...answered, sent], open: null }),
+    withQuestions(run, { answered: [...answered, sent], open: null }),
     "Questions",
     { status: "running" },
   );
@@ -132,7 +125,7 @@ export function sendRound(run: Run): Run {
 
 /** The idea is clear: the PRD is written and waits to be approved. */
 export function finishQuestions(run: Run, spec: number): Run {
-  const count = run.interview?.answered.flat().length ?? 0;
+  const count = run.questions?.answered.flat().length ?? 0;
   const done = withStep(run, "Questions", {
     status: "done",
     summary: `${count} answered`,

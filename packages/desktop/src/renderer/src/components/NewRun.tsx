@@ -1,7 +1,7 @@
 import * as Select from "@radix-ui/react-select";
 import { useEffect, useId, useRef, useState } from "react";
 import arrow from "../assets/dropdown-arrow.svg";
-import { useAppStore } from "../store";
+import { planningModel, useAppStore } from "../store";
 import { Button } from "./Button";
 
 /** The project and the idea a new run starts from. */
@@ -13,7 +13,8 @@ export function NewRun() {
   const [project, setProject] = useState(
     () => runs.find((run) => run.id === selected)?.project ?? projects[0],
   );
-  const [idea, setIdea] = useState("");
+  const idea = useAppStore((state) => state.idea);
+  const setIdea = useAppStore((state) => state.setIdea);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   // Whatever opened the form, the keyboard goes on from the top of it.
@@ -92,7 +93,8 @@ export function NewRun() {
           Start with questions
         </Button>
         <p className="text-text-muted">
-          Claude asks until the idea is clear. Nothing is built yet.
+          {planningModel.provider} asks until the idea is clear. Nothing is
+          built yet.
         </p>
       </div>
     </form>

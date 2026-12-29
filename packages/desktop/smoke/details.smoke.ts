@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { boxOf, openRun, test } from "./app";
+import { boxOf, openRun, tabTo, test } from "./app";
 
 const select = (page: Page, item: string) =>
   page.getByRole("button", { name: `Details of ${item}`, exact: true });
@@ -162,11 +162,6 @@ test("the details open and close by keyboard, with a visible focus", async ({
 }) => {
   const { canvas, details } = await openRun(page);
   const focused = page.locator(":focus");
-  const tabTo = async (name: string) => {
-    await page.keyboard.press("Tab");
-    await expect(focused).toHaveAccessibleName(name);
-    await expect(focused).toHaveCSS("outline-style", "solid");
-  };
 
   await canvas.getByRole("button", { name: "Fit the run" }).focus();
   for (const step of [
@@ -177,19 +172,19 @@ test("the details open and close by keyboard, with a visible focus", async ({
     "Document",
     "PR",
   ]) {
-    await tabTo(`Details of ${step}`);
+    await tabTo(page, `Details of ${step}`);
   }
-  await tabTo("Details of #13");
+  await tabTo(page, "Details of #13");
   await page.keyboard.press("Enter");
   await expect(details).toBeVisible();
 
   await details.getByRole("button", { name: "Expand" }).focus();
-  await tabTo("Close");
-  await tabTo("Result");
+  await tabTo(page, "Close");
+  await tabTo(page, "Result");
   await page.keyboard.press("ArrowRight");
   await expect(focused).toHaveAccessibleName("Session");
   await expect(focused).toHaveCSS("outline-style", "solid");
-  await tabTo("Session");
+  await tabTo(page, "Session");
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
   await expect(canvas).toBeFocused();

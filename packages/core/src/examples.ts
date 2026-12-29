@@ -3,7 +3,7 @@
 // recordings, so what they work on is not what the tickets describe. Nor can one
 // recording show all a ticket says happened: #21 replays the subagent, and not
 // the stopped turn.
-import { askRound, finishQuestions } from "./interview";
+import { askRound, finishQuestions } from "./questions";
 import type { Answer, Model, Question, Run, Step } from "./run";
 
 export type Account = { name: "Claude" | "GitHub" | "Codex" } & (
@@ -94,18 +94,21 @@ const exampleRounds: Question[][] = [
   ],
 ];
 
+/** The spec of a new run: no other example has its number. */
+const newSpec = 50;
+
 /**
  * What the invented agent does next in a run of its questions: the next round,
  * or the PRD after the last one. Nothing while a round waits to be sent.
  */
 export function exampleReply(run: Run): Run {
-  if (!run.interview || run.interview.open) return run;
-  const next = exampleRounds[run.interview.answered.length];
-  return next ? askRound(run, next) : finishQuestions(run, 12);
+  if (!run.questions || run.questions.open) return run;
+  const next = exampleRounds[run.questions.answered.length];
+  return next ? askRound(run, next) : finishQuestions(run, newSpec);
 }
 
 /** The questions of a run that is past them, one answered in own words. */
-function answeredQuestions(model: Model): Run["interview"] {
+function answeredQuestions(model: Model): Run["questions"] {
   const own: Record<number, Answer> = {
     7: { written: "3 days. Our customers are strict about this." },
   };
@@ -142,8 +145,8 @@ export const exampleRuns: Run[] = [
     branch: "feat/user-invites",
     elapsedMinutes: 41,
     orchestrator: { model: opus, verdict: "Accepted #13" },
-    steps: implementing(12, 9, 5),
-    interview: answeredQuestions(opus),
+    steps: implementing(12, exampleRounds.flat().length, 5),
+    questions: answeredQuestions(opus),
     tickets: [
       {
         number: 13,

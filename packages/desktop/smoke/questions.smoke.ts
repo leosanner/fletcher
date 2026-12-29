@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { openRun, test } from "./app";
+import { boxOf, openRun, tabTo, test } from "./app";
 
 const idea = "Let team admins invite people by email and choose their role.";
 
@@ -113,8 +113,8 @@ test("a new run goes through its questions to the PRD", async ({ page }) => {
   await send(page).click();
 
   await expect(details.getByRole("heading", { level: 2 })).toHaveText("PRD");
-  await expect(details).toContainText("Spec #12");
-  await expect(canvas).toContainText("Waiting · Spec #12");
+  await expect(details).toContainText("Spec #50");
+  await expect(canvas).toContainText("Waiting · Spec #50");
   await expect(canvas).toContainText("Done · 9 answered");
 
   await canvas.getByRole("button", { name: "Details of Questions" }).click();
@@ -125,21 +125,49 @@ test("a new run goes through its questions to the PRD", async ({ page }) => {
   await expect(send(page)).toBeHidden();
 });
 
+test("the idea is still there on coming back to the form", async ({ page }) => {
+  await openRun(page);
+  await newRunButton(page).click();
+  await page.getByRole("textbox", { name: "Your idea" }).fill(idea);
+  await page.getByRole("button", { name: /Export to CSV/ }).click();
+  await newRunButton(page).click();
+  await expect(page.getByRole("textbox", { name: "Your idea" })).toHaveValue(
+    idea,
+  );
+
+  // Starting the run uses it up.
+  await page.getByRole("button", { name: "Start with questions" }).click();
+  await newRunButton(page).click();
+  await expect(page.getByRole("textbox", { name: "Your idea" })).toHaveValue(
+    "",
+  );
+});
+
+test("the questions fit the collapsed details too", async ({ page }) => {
+  const { details } = await startQuestions(page);
+  await send(page).click();
+  await details.getByRole("button", { name: "Collapse" }).click();
+
+  const field = ownAnswer(page, "Who can send an invite?");
+  expect((await boxOf(field)).width).toBeGreaterThan(150);
+  await send(page).scrollIntoViewIfNeeded();
+  await expect(send(page)).toBeInViewport({ ratio: 1 });
+  const overflow = await details
+    .locator("> div")
+    .evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow).toBe(0);
+});
+
 test("the project of the new run can be chosen by keyboard", async ({
   page,
 }) => {
   await openRun(page);
   const focused = page.locator(":focus");
-  const tabTo = async (name: string) => {
-    await page.keyboard.press("Tab");
-    await expect(focused).toHaveAccessibleName(name);
-    await expect(focused).toHaveCSS("outline-style", "solid");
-  };
 
   await newRunButton(page).focus();
   await page.keyboard.press("Enter");
   // The form takes the focus: the first field is the next stop.
-  await tabTo("Project");
+  await tabTo(page, "Project");
   await expect(focused).toHaveText("acme-store");
   await page.keyboard.press("Enter");
   const option = page.getByRole("option", { name: "landing-site" });
@@ -149,9 +177,9 @@ test("the project of the new run can be chosen by keyboard", async ({
   await page.keyboard.press("Enter");
   await expect(focused).toHaveText("landing-site");
 
-  await tabTo("Your idea");
+  await tabTo(page, "Your idea");
   await page.keyboard.type(idea);
-  await tabTo("Start with questions");
+  await tabTo(page, "Start with questions");
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("list", { name: "landing-site" }).getByRole("button"),
@@ -161,22 +189,17 @@ test("the project of the new run can be chosen by keyboard", async ({
 test("the questions are answered and sent by keyboard", async ({ page }) => {
   const { details } = await startQuestions(page);
   const focused = page.locator(":focus");
-  const tabTo = async (name: string) => {
-    await page.keyboard.press("Tab");
-    await expect(focused).toHaveAccessibleName(name);
-    await expect(focused).toHaveCSS("outline-style", "solid");
-  };
   const title = details.getByRole("heading", { level: 2 });
 
   // Starting the run lands on the step.
   await expect(title).toBeFocused();
-  await tabTo("Result");
+  await tabTo(page, "Result");
   // The panel of the tab, which scrolls what it shows.
-  await tabTo("Result");
-  await tabTo("Accept");
+  await tabTo(page, "Result");
+  await tabTo(page, "Accept");
   await page.keyboard.press("Enter");
   await expect(focused).toHaveAccessibleName("Accepted");
-  await tabTo("Change");
+  await tabTo(page, "Change");
   await page.keyboard.press("Enter");
   await expect(focused).toHaveAccessibleName("Your answer: Who is this for?");
   await expect(focused).toHaveCSS("outline-style", "solid");

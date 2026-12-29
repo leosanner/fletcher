@@ -15,7 +15,7 @@ export function Button({
 }: ComponentProps<"button"> & { variant: keyof typeof variants }) {
   return (
     <button
-      // A form's own button says it is one.
+      // A button that submits a form overrides this with `type="submit"`.
       type="button"
       className={`text-label ${variants[variant]} ${className}`}
       {...props}

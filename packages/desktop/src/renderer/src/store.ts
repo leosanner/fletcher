@@ -26,7 +26,7 @@ export type Selection =
 export const selectionId = (selection: Selection) =>
   selection.kind === "step" ? selection.name : String(selection.number);
 
-const planningModel: Model = { provider: "Claude", name: "Opus" };
+export const planningModel: Model = { provider: "Claude", name: "Opus" };
 
 /** These steps have much to read, so their details open expanded. */
 const opensExpanded: Step["name"][] = ["Questions", "PRD", "Document"];
@@ -50,6 +50,9 @@ type AppState = {
   /** The form for a new run takes the place of the run. */
   newRunOpen: boolean;
   openNewRun: () => void;
+  /** The idea written in the form, kept until a run starts from it. */
+  idea: string;
+  setIdea: (idea: string) => void;
   startRun: (project: string, idea: string) => void;
   answer: (runId: string, number: number, answer?: Answer) => void;
   sendRound: (runId: string) => void;
@@ -61,7 +64,7 @@ type AppState = {
   toggleSidebar: () => void;
 };
 
-const change = (runs: Run[], id: string, to: (run: Run) => Run) =>
+const updateRun = (runs: Run[], id: string, to: (run: Run) => Run) =>
   runs.map((run) => (run.id === id ? to(run) : run));
 
 /** What opening a step's details, from anywhere, shows. */
@@ -116,6 +119,8 @@ export const useAppStore = create<AppState>()((set) => ({
           },
     ),
   newRunOpen: false,
+  idea: "",
+  setIdea: (idea) => set({ idea }),
   openNewRun: () =>
     set({ newRunOpen: true, selection: null, detailsExpanded: false }),
   // The invented agent answers at once: there is nothing to wait for.
@@ -132,27 +137,28 @@ export const useAppStore = create<AppState>()((set) => ({
         runs: [...state.runs, exampleReply(run)],
         selectedRunId: run.id,
         newRunOpen: false,
+        idea: "",
         focusTitle: true,
         ...stepDetails("Questions"),
       };
     }),
   answer: (runId, number, answer) =>
     set((state) => ({
-      runs: change(state.runs, runId, (run) =>
+      runs: updateRun(state.runs, runId, (run) =>
         answerQuestion(run, number, answer),
       ),
     })),
   sendRound: (runId) =>
     set((state) => {
-      const runs = change(state.runs, runId, (run) =>
+      const runs = updateRun(state.runs, runId, (run) =>
         exampleReply(sendRound(run)),
       );
       // Without a next round, the PRD is what there is to see.
-      const asked = runs.find((run) => run.id === runId)?.interview?.open;
+      const nextRound = runs.find((run) => run.id === runId)?.questions?.open;
       return {
         runs,
         focusTitle: true,
-        ...(asked ? {} : stepDetails("PRD")),
+        ...(nextRound ? {} : stepDetails("PRD")),
       };
     }),
   focusTitle: false,

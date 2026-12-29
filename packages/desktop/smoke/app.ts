@@ -3,6 +3,7 @@ import {
   _electron,
   test as base,
   type ElectronApplication,
+  expect,
   type Locator,
   type Page,
 } from "@playwright/test";
@@ -52,3 +53,11 @@ export const boxOf = async (locator: Locator) => {
   if (!box) throw new Error("It is not on the screen");
   return box;
 };
+
+/** Tabs on, to what has this accessible name and shows that it has the focus. */
+export async function tabTo(page: Page, name: string | RegExp) {
+  await page.keyboard.press("Tab");
+  const focused = page.locator(":focus");
+  await expect(focused).toHaveAccessibleName(name);
+  await expect(focused).toHaveCSS("outline-style", "solid");
+}

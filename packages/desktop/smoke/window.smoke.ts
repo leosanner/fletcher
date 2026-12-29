@@ -1,7 +1,7 @@
 // The functions passed to `page.evaluate` run in the page.
 /// <reference lib="dom" />
 import { expect } from "@playwright/test";
-import { openRepository, test } from "./app";
+import { openRepository, tabTo, test } from "./app";
 
 test("the built app opens a window showing the first screen", async ({
   app,
@@ -93,30 +93,23 @@ test("the sidebar collapses and opens again", async ({ page }) => {
 test("the keyboard reaches every action, with a visible focus", async ({
   page,
 }) => {
-  const focused = page.locator(":focus");
-  const tabTo = async (name: RegExp) => {
-    await page.keyboard.press("Tab");
-    await expect(focused).toHaveAccessibleName(name);
-    await expect(focused).toHaveCSS("outline-style", "solid");
-  };
-
   await page.getByRole("heading").waitFor();
-  await tabTo(/^Open repository$/);
-  await tabTo(/^Open repository$/);
+  await tabTo(page, /^Open repository$/);
+  await tabTo(page, /^Open repository$/);
   await page.keyboard.press("Enter");
 
   // Opening the example project removed the focused button.
   await page.getByRole("button", { name: "Collapse sidebar" }).focus();
-  await tabTo(/^User invites/);
-  await tabTo(/^Export to CSV/);
+  await tabTo(page, /^User invites/);
+  await tabTo(page, /^Export to CSV/);
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("heading", { name: "Export to CSV" }),
   ).toBeVisible();
-  await tabTo(/^New pricing page/);
-  await tabTo(/^Contact form/);
-  await tabTo(/^New run$/);
-  await tabTo(/^Open repository$/);
+  await tabTo(page, /^New pricing page/);
+  await tabTo(page, /^Contact form/);
+  await tabTo(page, /^New run$/);
+  await tabTo(page, /^Open repository$/);
 });
 
 test("the typefaces load from the app itself", async ({ app, page }) => {

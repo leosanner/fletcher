@@ -16,6 +16,12 @@ _Avoid_: Pipeline, flow
 One stage of a workflow, carried out by an agent.
 _Avoid_: Phase, stage
 
+**Question**:
+Something the planning agent asks the developer about their idea, with the answer it recommends.
+
+**Round**:
+The questions asked at one time, answered and sent together.
+
 **Ticket**:
 A slice of a spec's work that can be implemented and reviewed on its own.
 _Avoid_: Task, sub-issue

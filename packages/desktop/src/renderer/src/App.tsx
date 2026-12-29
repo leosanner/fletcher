@@ -11,7 +11,7 @@ export function App() {
   );
 
   const newRunOpen = useAppStore((state) => state.newRunOpen);
-  // The run left behind the form.
+  // The form for a new run takes the place of the selected run.
   const shown = newRunOpen ? undefined : run;
 
   return (

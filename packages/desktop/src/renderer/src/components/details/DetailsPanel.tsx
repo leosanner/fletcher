@@ -128,18 +128,18 @@ const nothingYet = <p className="text-text-muted">Nothing here yet.</p>;
 function describe(run: Run, selection: Selection) {
   if (selection.kind === "step") {
     const step = run.steps.find((one) => one.name === selection.name);
-    const interview =
-      selection.name === "Questions" ? run.interview : undefined;
+    const questions =
+      selection.name === "Questions" ? run.questions : undefined;
     return {
       // The PRD goes by its spec, and the questions by who asks them.
-      above: interview
-        ? modelName(interview.model)
+      above: questions
+        ? modelName(questions.model)
         : selection.name === "PRD"
           ? step?.summary
           : "Step",
       title: selection.name,
-      result: interview ? (
-        <Questions runId={run.id} interview={interview} />
+      result: questions ? (
+        <Questions runId={run.id} questions={questions} />
       ) : (
         nothingYet
       ),

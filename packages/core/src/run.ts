@@ -8,8 +8,18 @@ export type Status =
   | "blocked"
   | "skipped";
 
+/** The steps of the workflow, in order. */
+export const stepNames = [
+  "Questions",
+  "PRD",
+  "Tickets",
+  "Implementation",
+  "Document",
+  "PR",
+] as const;
+
 export type Step = {
-  name: "Questions" | "PRD" | "Tickets" | "Implementation" | "Document" | "PR";
+  name: (typeof stepNames)[number];
   status: Status;
   /** What the step has to show for itself, such as "9 answered". */
   summary?: string;
@@ -71,7 +81,7 @@ export type Answer = { accepted: true } | { written: string };
 export type Round = (Question & { answer?: Answer })[];
 
 /** The questions of a run, asked round by round until the idea is clear. */
-export type Interview = {
+export type QuestionRounds = {
   /** The model that asks. */
   model: Model;
   /** The rounds sent, the first one first. */
@@ -94,7 +104,7 @@ export type Run = {
   steps: Step[];
   tickets: Ticket[];
   /** Absent for a run that has no questions to show. */
-  interview?: Interview;
+  questions?: QuestionRounds;
 };
 
 /** A failed ticket is retried once. */
