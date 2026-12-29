@@ -1,8 +1,10 @@
 import type { Run } from "@fletcher/core";
 import * as Tabs from "@radix-ui/react-tabs";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { type Selection, selectionId, useAppStore } from "../../store";
 import { Button } from "../Button";
+import { modelName } from "../canvas/format";
+import { NoSession, SessionView } from "./SessionView";
 import { TicketResult } from "./TicketResult";
 
 /** Details of the selected step or ticket: what came of it, and its session. */
@@ -16,7 +18,6 @@ export function DetailsPanel({
   onClose: () => void;
 }) {
   const expanded = useAppStore((state) => state.detailsExpanded);
-  const toggleExpanded = useAppStore((state) => state.toggleDetailsExpanded);
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       // Something on top of the panel may have taken it already.
@@ -26,18 +27,54 @@ export function DetailsPanel({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
-  const { above, title, result } = describe(run, selection);
-
   return (
     <aside
       aria-label="Details"
-      className={`flex min-w-0 flex-col gap-5.5 overflow-y-auto border-border-hairline border-l pb-6 ${
+      className={`flex min-h-0 min-w-0 flex-col border-border-hairline border-l pb-6 ${
         expanded ? "flex-1 px-9 pt-7" : "w-90 shrink-0 px-6 pt-5"
+      }`}
+    >
+      {/* Each selection starts on its result. */}
+      <Details
+        key={selectionId(selection)}
+        run={run}
+        selection={selection}
+        onClose={onClose}
+      />
+    </aside>
+  );
+}
+
+function Details({
+  run,
+  selection,
+  onClose,
+}: {
+  run: Run;
+  selection: Selection;
+  onClose: () => void;
+}) {
+  const expanded = useAppStore((state) => state.detailsExpanded);
+  const toggleExpanded = useAppStore((state) => state.toggleDetailsExpanded);
+  const [tab, setTab] = useState("result");
+  const { above, title, model, result, session } = describe(run, selection);
+
+  return (
+    <Tabs.Root
+      value={tab}
+      onValueChange={setTab}
+      // The result scrolls with all above it; a session scrolls on its own.
+      className={`flex min-h-0 flex-1 flex-col gap-5.5 ${
+        tab === "result" ? "overflow-y-auto" : ""
       }`}
     >
       <header className="flex flex-col gap-1">
         <div className="flex gap-5 font-mono text-mono-small text-text-muted">
-          <span className="mr-auto">{above}</span>
+          <span className="mr-auto flex gap-5">
+            <span>{above}</span>
+            {/* A session says whose it is. */}
+            {tab === "session" && model && <span>{model}</span>}
+          </span>
           <Button
             variant="text"
             className="font-mono text-mono-small"
@@ -55,24 +92,22 @@ export function DetailsPanel({
         </div>
         <h2 className="text-heading">{title}</h2>
       </header>
-      {/* Each selection starts on its result. */}
-      <Tabs.Root
-        key={selectionId(selection)}
-        defaultValue="result"
-        className="flex flex-col gap-5.5"
+      <Tabs.List className="flex shrink-0 gap-5 border-border-hairline border-b">
+        <Tab value="result">Result</Tab>
+        <Tab value="session">Session</Tab>
+      </Tabs.List>
+      <Tabs.Content value="result" className="flex flex-col gap-5.5">
+        {result}
+      </Tabs.Content>
+      <Tabs.Content
+        value="session"
+        // What scrolls inside it takes the focus, not the panel around it.
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 flex-col gap-4 data-[state=inactive]:hidden"
       >
-        <Tabs.List className="flex gap-5 border-border-hairline border-b">
-          <Tab value="result">Result</Tab>
-          <Tab value="session">Session</Tab>
-        </Tabs.List>
-        <Tabs.Content value="result" className="flex flex-col gap-5.5">
-          {result}
-        </Tabs.Content>
-        <Tabs.Content value="session">
-          <p className="text-text-muted">No session to show yet.</p>
-        </Tabs.Content>
-      </Tabs.Root>
-    </aside>
+        {session}
+      </Tabs.Content>
+    </Tabs.Root>
   );
 }
 
@@ -87,13 +122,16 @@ function describe(run: Run, selection: Selection) {
       above: selection.name === "PRD" ? step?.summary : "Step",
       title: selection.name,
       result: nothingYet,
+      session: <NoSession />,
     };
   }
   const ticket = run.tickets.find((one) => one.number === selection.number);
   return {
     above: `#${selection.number}`,
     title: ticket?.title,
+    model: ticket && modelName(ticket.model),
     result: ticket ? <TicketResult run={run} ticket={ticket} /> : nothingYet,
+    session: ticket ? <SessionView run={run} ticket={ticket} /> : <NoSession />,
   };
 }
 

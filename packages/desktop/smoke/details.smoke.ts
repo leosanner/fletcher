@@ -50,7 +50,7 @@ test("Esc closes the details and returns focus to the canvas", async ({
   await select(page, "#13").click();
   // From inside the panel, where the focus is about to disappear.
   await details.getByRole("tab", { name: "Session" }).click();
-  await expect(details).toContainText("No session to show yet.");
+  await expect(details.getByRole("region", { name: "Session" })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
@@ -189,7 +189,7 @@ test("the details open and close by keyboard, with a visible focus", async ({
   await page.keyboard.press("ArrowRight");
   await expect(focused).toHaveAccessibleName("Session");
   await expect(focused).toHaveCSS("outline-style", "solid");
-  await expect(details).toContainText("No session to show yet.");
+  await tabTo("Session");
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
   await expect(canvas).toBeFocused();

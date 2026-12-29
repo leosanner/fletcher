@@ -4,10 +4,13 @@ import {
   type Account,
   exampleAccounts,
   exampleRuns,
+  type Recording,
+  type RecordingName,
   type Run,
   type Step,
 } from "@fletcher/core";
 import { create } from "zustand";
+import { recordings } from "./recordings";
 
 /** The part of a run whose details are open. */
 export type Selection =
@@ -23,6 +26,10 @@ const opensExpanded: Step["name"][] = ["Questions", "PRD", "Document"];
 type AppState = {
   accounts: Account[];
   runs: Run[];
+  recordings: Map<RecordingName, Recording>;
+  /** When each replayed session was first looked at, by run and ticket. */
+  replayStarts: Record<string, number>;
+  startReplay: (key: string) => void;
   /** No run is selected until a project is open. */
   selectedRunId: string | null;
   sidebarCollapsed: boolean;
@@ -40,6 +47,15 @@ type AppState = {
 export const useAppStore = create<AppState>()((set) => ({
   accounts: exampleAccounts,
   runs: exampleRuns,
+  recordings,
+  replayStarts: {},
+  // A session goes on while it is not looked at, so it starts only once.
+  startReplay: (key) =>
+    set((state) =>
+      key in state.replayStarts
+        ? {}
+        : { replayStarts: { ...state.replayStarts, [key]: Date.now() } },
+    ),
   selectedRunId: null,
   sidebarCollapsed: false,
   selection: null,

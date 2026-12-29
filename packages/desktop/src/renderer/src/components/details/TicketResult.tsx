@@ -15,7 +15,7 @@ type Fact = {
   missing?: boolean;
 };
 
-function tokensFact(tokens: Tokens): Fact {
+export function tokensFact(tokens: Tokens): Fact {
   const label = "Tokens";
   if (tokens === "after-turn") return { label, value: "After this turn" };
   if (typeof tokens === "number") {

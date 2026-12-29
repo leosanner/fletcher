@@ -25,6 +25,9 @@ export type Tokens =
   /** It ended without sending them. The reason is a sentence for the developer. */
   | { notReported: string };
 
+/** The name of a saved recording, such as "claude/fix-bug". */
+export type RecordingName = `${"claude" | "codex"}/${string}`;
+
 /** What there is to show of the work on a ticket, once it has started. */
 export type TicketWork = {
   /** How long it has been worked on. */
@@ -36,6 +39,8 @@ export type TicketWork = {
   subagents?: { count: number; notReported?: string };
   /** The orchestrator's judgment. Absent until it judges. */
   verdict?: "Accepted" | "Rejected";
+  /** Of the session on it. */
+  recording?: RecordingName;
 };
 
 export type Ticket = {

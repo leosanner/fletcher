@@ -1,5 +1,6 @@
 // Invented data. It must stay consistent with what the integration spike found,
-// and the app marks it as example data.
+// and the app marks it as example data. The sessions are the spike's own
+// recordings, so what they work on is not what the tickets describe.
 import type { Model, Run, Step } from "./run";
 
 export type Account = { name: "Claude" | "GitHub" | "Codex" } & (
@@ -51,6 +52,7 @@ export const exampleRuns: Run[] = [
         whatToBuild:
           "A table for invites and the rules for who can create one.",
         work: {
+          recording: "claude/fix-bug",
           seconds: 544,
           attempt: 1,
           commits: 3,
@@ -66,7 +68,13 @@ export const exampleRuns: Run[] = [
         model: sonnet,
         whatToBuild:
           "Creating an invite sends an email with its link. A failed send is shown and can be sent again.",
-        work: { seconds: 372, attempt: 1, commits: 1, tokens: "after-turn" },
+        work: {
+          recording: "claude/subagent",
+          seconds: 372,
+          attempt: 1,
+          commits: 1,
+          tokens: "after-turn",
+        },
       },
       {
         number: 15,
@@ -76,7 +84,13 @@ export const exampleRuns: Run[] = [
         model: sonnet,
         whatToBuild:
           "Opening an invite link shows who invited you and lets you join the team. An expired link explains what to do next.",
-        work: { seconds: 220, attempt: 1, commits: 2, tokens: "after-turn" },
+        work: {
+          recording: "claude/minimal",
+          seconds: 220,
+          attempt: 1,
+          commits: 2,
+          tokens: "after-turn",
+        },
       },
       {
         number: 16,
@@ -116,6 +130,7 @@ export const exampleRuns: Run[] = [
         whatToBuild:
           "Let the developer choose which columns go into the export.",
         work: {
+          recording: "codex/subagent",
           seconds: 700,
           attempt: 1,
           commits: 3,
@@ -138,7 +153,13 @@ export const exampleRuns: Run[] = [
         blockedBy: [21],
         model: codex,
         whatToBuild: "Turn the chosen columns and rows into a CSV file.",
-        work: { seconds: 242, attempt: 1, commits: 1, tokens: "after-turn" },
+        work: {
+          recording: "codex/fix-bug",
+          seconds: 242,
+          attempt: 1,
+          commits: 1,
+          tokens: "after-turn",
+        },
       },
       {
         number: 23,
@@ -168,6 +189,7 @@ export const exampleRuns: Run[] = [
         model: sonnet,
         whatToBuild: "A table that compares what each plan includes.",
         work: {
+          recording: "claude/fix-bug",
           seconds: 611,
           attempt: 1,
           commits: 2,
@@ -184,6 +206,7 @@ export const exampleRuns: Run[] = [
         whatToBuild:
           "A switch between yearly and monthly prices, showing what a year saves.",
         work: {
+          recording: "claude/interrupt",
           seconds: 1328,
           attempt: 2,
           commits: 4,
@@ -208,7 +231,13 @@ export const exampleRuns: Run[] = [
         model: sonnet,
         whatToBuild:
           "The questions people ask before paying, each with a short answer.",
-        work: { seconds: 1231, attempt: 1, commits: 2, tokens: "after-turn" },
+        work: {
+          recording: "claude/subagent",
+          seconds: 1231,
+          attempt: 1,
+          commits: 2,
+          tokens: "after-turn",
+        },
       },
     ],
   },
@@ -231,6 +260,7 @@ export const exampleRuns: Run[] = [
         whatToBuild:
           "A form for name, email and message that says what is missing before sending.",
         work: {
+          recording: "claude/error",
           seconds: 95,
           attempt: 1,
           commits: 0,
