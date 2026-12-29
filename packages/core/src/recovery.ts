@@ -145,6 +145,14 @@ export function retryWithModel(run: Run, number: number, model: Model): Run {
   return requeue(chosen, number, restarted(work, work.attempt));
 }
 
+/** A turn that is stopped ends without saying what it used. */
+function cutShort(work: TicketWork | undefined): TicketWork | undefined {
+  if (work?.tokens !== "after-turn") return work;
+  const notReported =
+    "It was stopped before its turn ended, so no tokens were reported.";
+  return { ...work, tokens: { notReported } };
+}
+
 /** Ends the session on a ticket, which then waits for the developer. */
 export function stopTicket(run: Run, number: number): Run {
   const ticket = run.tickets.find((one) => one.number === number);
@@ -154,6 +162,7 @@ export function stopTicket(run: Run, number: number): Run {
       ...one,
       status: "waiting",
       problem: { kind: "stopped" },
+      work: cutShort(one.work),
       // A request still waiting goes with the session.
       permission: isAsking(one) ? undefined : one.permission,
     })),
@@ -210,6 +219,7 @@ export function stopRun(run: Run): Run {
             status: "failed",
             // A rejected attempt is one the run stopped before retrying.
             problem: ticket.problem ?? { kind: "stopped" },
+            work: cutShort(ticket.work),
             permission: isAsking(ticket) ? undefined : ticket.permission,
           }
         : ticket,

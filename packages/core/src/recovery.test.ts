@@ -224,3 +224,16 @@ test("stopping the run ends its tickets and leaves it readable", () => {
   expect(retryRejected(run)).toBe(run);
   expect(tryAgain(run, 2, "")).toBe(run);
 });
+
+test("a stopped ticket has no tokens to report, and says why", () => {
+  const reason = {
+    notReported:
+      "It was stopped before its turn ended, so no tokens were reported.",
+  };
+  expect(stopTicket(underWay(), 2).tickets[1].work?.tokens).toEqual(reason);
+  const ended = stopRun(underWay());
+  expect(ended.tickets[1].work?.tokens).toEqual(reason);
+  expect(ended.tickets[2].work?.tokens).toEqual(reason);
+  // What was reported stays.
+  expect(stopRun(failedTwice(underWay())).tickets[1].work?.tokens).toBe(100);
+});
