@@ -1,4 +1,4 @@
-import type { Prd, Run } from "@fletcher/core";
+import { type Prd, type Run, stepStatus } from "@fletcher/core";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAppStore } from "../../store";
@@ -12,8 +12,7 @@ import { nothingOnGitHub } from "./github";
 export function PrdResult({ run, prd }: { run: Run; prd: Prd }) {
   // Collapsed, there is no room for the two side by side.
   const expanded = useAppStore((state) => state.detailsExpanded);
-  const waiting =
-    run.steps.find((step) => step.name === "PRD")?.status === "waiting";
+  const waiting = stepStatus(run, "PRD") === "waiting";
   const [notice, setNotice] = useState("");
   const facts: Fact[] = [
     { label: "Issue", value: `#${prd.spec}` },

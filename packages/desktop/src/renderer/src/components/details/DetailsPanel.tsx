@@ -147,7 +147,7 @@ function describeStep(run: Run, name: Step["name"]) {
     result: nothingYet,
     session: <NoSession />,
   };
-  const { questions, prd, plan } = run;
+  const { questions, prd, buildSettings } = run;
   // The questions go by who asks them.
   if (name === "Questions" && questions) {
     return {
@@ -164,12 +164,12 @@ function describeStep(run: Run, name: Step["name"]) {
       result: <PrdResult run={run} prd={prd} />,
     };
   }
-  if (name === "Tickets" && plan) {
+  if (name === "Tickets" && buildSettings) {
     return {
       ...step,
       above: `Milestone ${run.title}`,
       title: "Ticket map",
-      result: <TicketMapResult run={run} plan={plan} />,
+      result: <TicketMapResult run={run} settings={buildSettings} />,
     };
   }
   return step;

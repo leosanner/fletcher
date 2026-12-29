@@ -3,7 +3,7 @@ import {
   approvePrd,
   approveTicketMap,
   askForChanges,
-  planImplementation,
+  chooseBuildSettings,
   proposeTickets,
   startsFirst,
 } from "./approvals";
@@ -64,7 +64,11 @@ test("a blank note asks for nothing", () => {
 
 test("an approved PRD is split into tickets", () => {
   const run = approvePrd(reviewing());
-  expect(step(run, "PRD")?.status).toBe("done");
+  expect(step(run, "PRD")).toEqual({
+    name: "PRD",
+    status: "done",
+    summary: "Spec #12",
+  });
   expect(step(run, "Tickets")?.status).toBe("running");
   // It cannot be approved, or sent back, twice.
   expect(approvePrd(run)).toBe(run);
@@ -86,15 +90,15 @@ test("a ticket map waits for approval with nothing started", () => {
 test("the unblocked tickets start first, as many as may run at once", () => {
   const run = proposed(ticket(3), ticket(1), ticket(2), ticket(4, 1));
   expect(startsFirst(run)).toEqual([1, 2, 3]);
-  expect(startsFirst(planImplementation(run, { atOnce: 1 }))).toEqual([1]);
+  expect(startsFirst(chooseBuildSettings(run, { atOnce: 1 }))).toEqual([1]);
 });
 
 test("the models chosen go to the orchestrator and every ticket", () => {
   let run = proposed(ticket(1), ticket(2, 1));
-  run = planImplementation(run, { orchestrator: sonnet });
-  run = planImplementation(run, { implementer: codex });
+  run = chooseBuildSettings(run, { orchestrator: sonnet });
+  run = chooseBuildSettings(run, { implementer: codex });
   expect(run.orchestrator.model).toEqual(sonnet);
-  expect(run.plan).toEqual({ implementer: codex, atOnce: 3 });
+  expect(run.buildSettings).toEqual({ implementer: codex, atOnce: 3 });
   expect(run.tickets.map((one) => one.model)).toEqual([codex, codex]);
 });
 
@@ -114,6 +118,6 @@ test("approving the map starts the implementation", () => {
     tokens: "after-turn",
   });
   // The choice is made: it stays as approved.
-  expect(planImplementation(run, { implementer: codex })).toBe(run);
+  expect(chooseBuildSettings(run, { implementer: codex })).toBe(run);
   expect(approveTicketMap(run)).toBe(run);
 });

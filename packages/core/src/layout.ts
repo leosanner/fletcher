@@ -51,6 +51,43 @@ export function ticketRows(
 }
 
 /**
+ * The most of these tickets that can ever run at the same time: as many as
+ * there are of which none waits for another, however far apart on the map.
+ */
+export function mostAtOnce(
+  tickets: Pick<Ticket, "number" | "blockedBy">[],
+): number {
+  const blockers = withoutCircles(blockersOf(tickets));
+  /** All that a ticket waits for, directly or through others. */
+  const waitsFor = (number: number, found = new Set<number>()) => {
+    for (const blocker of blockers.get(number) ?? []) {
+      if (!found.has(blocker)) waitsFor(blocker, found.add(blocker));
+    }
+    return found;
+  };
+  const above = new Map(
+    [...blockers.keys()].map((number) => [number, waitsFor(number)]),
+  );
+  // The fewest chains that hold every ticket are as many as that (Dilworth):
+  // each ticket matched with one it waits for makes one chain fewer.
+  const after = new Map<number, number>();
+  const match = (number: number, tried: Set<number>): boolean => {
+    for (const blocker of above.get(number) ?? []) {
+      if (tried.has(blocker)) continue;
+      tried.add(blocker);
+      const taken = after.get(blocker);
+      if (taken === undefined || match(taken, tried)) {
+        after.set(blocker, number);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const number of above.keys()) match(number, new Set());
+  return above.size - after.size;
+}
+
+/**
  * Places the tickets from the top to the bottom, each below all its blockers,
  * and routes the blocking links so that two of them only run along each other
  * when they have a blocker or a blocked ticket in common.

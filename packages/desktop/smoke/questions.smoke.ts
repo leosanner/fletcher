@@ -116,7 +116,7 @@ test("a new run goes through its questions to the PRD", async ({ page }) => {
     "Let team admins invite people by email",
   );
   await expect(details).toContainText("Spec #50");
-  await expect(canvas).toContainText("Waiting · Spec #50");
+  await expect(canvas).toContainText("Waiting · Review it");
   await expect(canvas).toContainText("Done · 9 answered");
 
   await canvas.getByRole("button", { name: "Details of Questions" }).click();

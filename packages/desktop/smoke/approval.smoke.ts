@@ -213,3 +213,25 @@ test("the approvals stay usable at 1200 by 800", async ({ app, page }) => {
   await expect(reload).toBeInViewport({ ratio: 1 });
   await noOverflow();
 });
+
+test("the whole map comes into view from wherever it was left", async ({
+  page,
+}) => {
+  const { canvas, details } = await reachPrd(page);
+  await details.getByRole("button", { name: "Close" }).click();
+  // The view goes far right and down, away from where the map will be.
+  await canvas.focus();
+  for (let press = 0; press < 10; press++) {
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+  }
+  // The step is out of view too, so there is nothing to point at.
+  await canvas
+    .getByRole("button", { name: "Details of PRD" })
+    .dispatchEvent("click");
+  await details.getByRole("button", { name: "Approve" }).click();
+
+  for (const card of await canvas.getByRole("article").all()) {
+    await expect(card).toBeInViewport({ ratio: 1 });
+  }
+});

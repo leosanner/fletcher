@@ -1,9 +1,9 @@
 // The approvals before implementation: of the PRD, and of the ticket map with
 // the models that build it.
 import {
+  type BuildSettings,
   type Model,
   openBlockers,
-  type Plan,
   type Run,
   type Ticket,
 } from "./run";
@@ -22,24 +22,26 @@ export function askForChanges(run: Run, note: string): Run {
 /** The PRD is agreed on, and is now split into tickets. */
 export function approvePrd(run: Run): Run {
   if (stepStatus(run, "PRD") !== "waiting") return run;
-  return withStep(withStep(run, "PRD", { status: "done" }), "Tickets", {
-    status: "running",
+  const done = withStep(run, "PRD", {
+    status: "done",
+    summary: run.prd && `Spec #${run.prd.spec}`,
   });
+  return withStep(done, "Tickets", { status: "running" });
 }
 
 /** The tickets are cut, and their map waits for the developer. */
 export function proposeTickets(
   run: Run,
   tickets: Pick<Ticket, "number" | "title" | "whatToBuild" | "blockedBy">[],
-  plan: Plan,
+  buildSettings: BuildSettings,
 ): Run {
   const proposed: Run = {
     ...run,
-    plan,
+    buildSettings,
     tickets: tickets.map((ticket) => ({
       ...ticket,
       status: "blocked",
-      model: plan.implementer,
+      model: buildSettings.implementer,
     })),
   };
   return withStep(proposed, "Tickets", {
@@ -48,23 +50,27 @@ export function proposeTickets(
   });
 }
 
+/** What to change of who builds the tickets, and how. */
+export type BuildChange = { orchestrator?: Model } & Partial<BuildSettings>;
+
 /** Changes who orchestrates and implements, while the map waits. */
-export function planImplementation(
+export function chooseBuildSettings(
   run: Run,
-  { orchestrator, ...change }: { orchestrator?: Model } & Partial<Plan>,
+  { orchestrator, ...change }: BuildChange,
 ): Run {
-  if (!run.plan || stepStatus(run, "Tickets") !== "waiting") return run;
-  const plan = { ...run.plan, ...change };
+  if (!run.buildSettings || stepStatus(run, "Tickets") !== "waiting")
+    return run;
+  const buildSettings = { ...run.buildSettings, ...change };
   return {
     ...run,
-    plan,
+    buildSettings,
     orchestrator: {
       ...run.orchestrator,
       model: orchestrator ?? run.orchestrator.model,
     },
     tickets: run.tickets.map((ticket) => ({
       ...ticket,
-      model: plan.implementer,
+      model: buildSettings.implementer,
     })),
   };
 }
@@ -75,7 +81,7 @@ export function startsFirst(run: Run): number[] {
     .filter((ticket) => openBlockers(run, ticket).length === 0)
     .map((ticket) => ticket.number)
     .sort((a, b) => a - b)
-    .slice(0, run.plan?.atOnce);
+    .slice(0, run.buildSettings?.atOnce);
 }
 
 export function approveTicketMap(run: Run): Run {

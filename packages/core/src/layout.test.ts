@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { layoutTicketMap, ticketRows } from "./layout";
+import { layoutTicketMap, mostAtOnce, ticketRows } from "./layout";
 
 const sizes = { width: 270, height: 90, columnGap: 60, rowGap: 72 };
 
@@ -170,4 +170,20 @@ test("the rows of a map are what each ticket waits for", () => {
   ];
   expect(ticketRows(map)).toEqual([[13], [14, 15], [16, 17]]);
   expect(ticketRows([])).toEqual([]);
+});
+
+test("tickets of different rows can run at the same time", () => {
+  const map = (...blockedBy: number[][]) =>
+    blockedBy.map((blockers, index) => ({
+      number: index + 1,
+      blockedBy: blockers,
+    }));
+  expect(mostAtOnce(map([], [1], [2]))).toBe(1);
+  expect(mostAtOnce(map([], [], [1]))).toBe(2);
+  expect(mostAtOnce(map([], [1], [1], [2, 3], [2]))).toBe(2);
+  // 2 and 5 share no row, and neither waits for the other.
+  expect(mostAtOnce(map([], [1], [], [3], [4]))).toBe(2);
+  // Blockers that are not among them are not waited for.
+  expect(mostAtOnce([{ number: 2, blockedBy: [1] }])).toBe(1);
+  expect(mostAtOnce([])).toBe(0);
 });

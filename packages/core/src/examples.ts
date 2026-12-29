@@ -99,8 +99,15 @@ const exampleRounds: Question[][] = [
   ],
 ];
 
-/** The spec of a new run: no other example has its number. */
-const newSpec = 50;
+/** The spec of a new run: the next ten that no other run has a number in. */
+function nextSpec(others: Run[]) {
+  const taken = others.flatMap((other) => [
+    other.prd?.spec ?? 0,
+    ...other.tickets.map((ticket) => ticket.number),
+  ]);
+  // The examples that show no spec have numbers below 50.
+  return Math.floor(Math.max(40, ...taken) / 10) * 10 + 10;
+}
 
 /** The PRD the invented agent writes, whatever the idea is. */
 function examplePrd(spec: number, model: Model): Prd {
@@ -224,14 +231,14 @@ function withSessions(run: Run): Run {
  * the ticket map, or a session for what has started. Nothing while the run
  * waits for the developer.
  */
-export function exampleReply(run: Run): Run {
+export function exampleReply(run: Run, others: Run[] = []): Run {
   if (run.questions && stepStatus(run, "Questions") === "running") {
     const next = exampleRounds[run.questions.answered.length];
     if (next) return askRound(run, next);
-    return {
-      ...finishQuestions(run, newSpec),
-      prd: examplePrd(newSpec, run.questions.model),
-    };
+    return finishQuestions(
+      run,
+      examplePrd(nextSpec(others), run.questions.model),
+    );
   }
   if (run.prd && stepStatus(run, "PRD") === "running") {
     return revisePrd(run, run.prd);
@@ -287,7 +294,7 @@ export const exampleRuns: Run[] = [
     steps: implementing(12, exampleRounds.flat().length, 5),
     questions: answeredQuestions(opus),
     prd: examplePrd(12, opus),
-    plan: { implementer: sonnet, atOnce: 3 },
+    buildSettings: { implementer: sonnet, atOnce: 3 },
     tickets: [
       {
         number: 13,

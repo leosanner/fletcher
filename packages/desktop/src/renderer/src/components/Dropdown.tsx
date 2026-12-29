@@ -1,6 +1,12 @@
 import * as Select from "@radix-ui/react-select";
 import arrow from "../assets/dropdown-arrow.svg";
 
+export type DropdownChoice = {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+};
+
 /** One choice out of a few, shown closed until asked for. */
 export function Dropdown({
   id,
@@ -9,11 +15,8 @@ export function Dropdown({
   options,
   className,
   itemClassName,
-}: {
+}: DropdownChoice & {
   id: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
   /** Of the closed dropdown: its size and type. */
   className: string;
   itemClassName: string;

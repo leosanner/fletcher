@@ -103,7 +103,7 @@ export type Prd = {
 };
 
 /** How the tickets are to be built, chosen when approving their map. */
-export type Plan = {
+export type BuildSettings = {
   implementer: Model;
   /** The most tickets that run at the same time. */
   atOnce: number;
@@ -127,7 +127,7 @@ export type Run = {
   /** Absent for a run that has no PRD to show. */
   prd?: Prd;
   /** Absent until there is a ticket map. */
-  plan?: Plan;
+  buildSettings?: BuildSettings;
 };
 
 /** A failed ticket is retried once. */

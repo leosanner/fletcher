@@ -2,6 +2,7 @@
 import {
   type Answer,
   type Model,
+  type Prd,
   type Question,
   type QuestionRounds,
   type Round,
@@ -117,11 +118,14 @@ export function sendRound(run: Run): Run {
 }
 
 /** The idea is clear: the PRD is written and waits to be approved. */
-export function finishQuestions(run: Run, spec: number): Run {
+export function finishQuestions(run: Run, prd?: Prd): Run {
   const count = run.questions?.answered.flat().length ?? 0;
   const done = withStep(run, "Questions", {
     status: "done",
     summary: `${count} answered`,
   });
-  return withStep(done, "PRD", { status: "waiting", summary: `Spec #${spec}` });
+  return withStep({ ...done, prd }, "PRD", {
+    status: "waiting",
+    summary: "Review it",
+  });
 }

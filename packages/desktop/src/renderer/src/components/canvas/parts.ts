@@ -3,6 +3,7 @@ import {
   openBlockers,
   type Run,
   startsFirst,
+  stepStatus,
   ticketRows,
 } from "@fletcher/core";
 import type { LinkEdgeType } from "./LinkEdge";
@@ -47,9 +48,7 @@ function order(run: Run) {
 
 /** Whether the ticket map waits to be approved. */
 export const isProposed = (run: Run) =>
-  run.steps.some(
-    (step) => step.name === "Tickets" && step.status === "waiting",
-  );
+  stepStatus(run, "Tickets") === "waiting";
 
 /** A run as the nodes and edges of the canvas. */
 export function canvasParts(run: Run): {

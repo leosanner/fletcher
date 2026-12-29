@@ -85,13 +85,19 @@ function RunCanvas({ run, ref }: { run: Run; ref: Ref<HTMLElement> }) {
   // A map is approved as a whole, so all of it is brought into view.
   const fitProposed = useEffectEvent(() => {
     // Until the flow has read a new width, its own is of no use.
-    const real = optionsStore.getState().domNode?.clientWidth;
-    if (!proposed || expanded || real !== width) return;
+    const flowNode = optionsStore.getState().domNode;
+    if (!proposed || expanded || flowNode?.clientWidth !== width) return;
     const view = flow.getViewport();
-    const hidden = parts.nodes.some(
-      (node) =>
-        view.x + (node.position.x + (node.width ?? 0)) * view.zoom > width,
-    );
+    const hidden = parts.nodes.some(({ position, ...node }) => {
+      const left = view.x + position.x * view.zoom;
+      const top = view.y + position.y * view.zoom;
+      return (
+        left < 0 ||
+        top < 0 ||
+        left + (node.width ?? 0) * view.zoom > width ||
+        top + (node.height ?? 0) * view.zoom > flowNode.clientHeight
+      );
+    });
     if (hidden) fit();
   });
   const revealSelected = useEffectEvent(() => {

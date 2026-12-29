@@ -7,12 +7,12 @@ import {
   approvePrd,
   approveTicketMap,
   askForChanges,
+  type BuildChange,
+  chooseBuildSettings,
   exampleAccounts,
   exampleReply,
   exampleRuns,
   type Model,
-  type Plan,
-  planImplementation,
   type Recording,
   type RecordingName,
   type Run,
@@ -66,10 +66,7 @@ type AppState = {
   changeNotes: Record<string, string | undefined>;
   setChangeNote: (runId: string, note: string | undefined) => void;
   sendChangeNote: (runId: string) => void;
-  planImplementation: (
-    runId: string,
-    change: { orchestrator?: Model } & Partial<Plan>,
-  ) => void;
+  chooseBuildSettings: (runId: string, change: BuildChange) => void;
   approveTicketMap: (runId: string) => void;
   /** Set when an action has moved on, for the details' title to take focus. */
   focusTitle: boolean;
@@ -166,7 +163,7 @@ export const useAppStore = create<AppState>()((set) => ({
   sendRound: (runId) =>
     set((state) => {
       const runs = updateRun(state.runs, runId, (run) =>
-        exampleReply(sendRound(run)),
+        exampleReply(sendRound(run), state.runs),
       );
       // Without a next round, the PRD is what there is to see.
       const nextRound = runs.find((run) => run.id === runId)?.questions?.open;
@@ -198,10 +195,10 @@ export const useAppStore = create<AppState>()((set) => ({
       changeNotes: { ...state.changeNotes, [runId]: undefined },
       focusTitle: true,
     })),
-  planImplementation: (runId, change) =>
+  chooseBuildSettings: (runId, change) =>
     set((state) => ({
       runs: updateRun(state.runs, runId, (run) =>
-        planImplementation(run, change),
+        chooseBuildSettings(run, change),
       ),
     })),
   approveTicketMap: (runId) =>

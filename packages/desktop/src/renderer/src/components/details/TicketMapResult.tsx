@@ -1,16 +1,16 @@
 import {
+  type BuildSettings,
   exampleModels,
-  type Model,
-  type Plan,
+  mostAtOnce,
   type Run,
   startsFirst,
-  ticketRows,
+  stepStatus,
 } from "@fletcher/core";
 import { useId, useState } from "react";
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
-import { Dropdown } from "../Dropdown";
+import { Dropdown, type DropdownChoice } from "../Dropdown";
 import { ApprovalTitle } from "./ApprovalTitle";
 import { FactList } from "./facts";
 import { nothingOnGitHub } from "./github";
@@ -25,26 +25,26 @@ const list = (numbers: number[]) => {
 };
 
 /** What approving the map would start, in sentences. */
-function startOf(run: Run, plan: Plan) {
+function startOf(run: Run, settings: BuildSettings) {
   const first = startsFirst(run);
   const goes = `${list(first)} ${first.length === 1 ? "goes" : "go"} first.`;
   if (first.length === run.tickets.length) return goes;
-  // As many as ever stand side by side after the first ones.
-  const widest = Math.max(
-    ...ticketRows(run.tickets)
-      .slice(1)
-      .map((row) => row.length),
-  );
-  const together = Math.min(plan.atOnce, widest);
+  const later = run.tickets.filter((ticket) => !first.includes(ticket.number));
+  const together = Math.min(settings.atOnce, mostAtOnce(later));
   return together > 1
     ? `${goes} Then up to ${together} tickets run at the same time.`
     : `${goes} Then one ticket runs at a time.`;
 }
 
 /** The approval of the ticket map, or what was chosen when it was approved. */
-export function TicketMapResult({ run, plan }: { run: Run; plan: Plan }) {
-  const waiting =
-    run.steps.find((step) => step.name === "Tickets")?.status === "waiting";
+export function TicketMapResult({
+  run,
+  settings,
+}: {
+  run: Run;
+  settings: BuildSettings;
+}) {
+  const waiting = stepStatus(run, "Tickets") === "waiting";
   const approve = useAppStore((state) => state.approveTicketMap);
 
   if (!waiting) {
@@ -56,8 +56,8 @@ export function TicketMapResult({ run, plan }: { run: Run; plan: Plan }) {
             label: "Orchestrator",
             value: modelName(run.orchestrator.model),
           },
-          { label: "Implementer", value: modelName(plan.implementer) },
-          { label: "Running at once", value: atOnceName(plan.atOnce) },
+          { label: "Implementer", value: modelName(settings.implementer) },
+          { label: "Running at once", value: atOnceName(settings.atOnce) },
         ]}
       />
     );
@@ -67,25 +67,29 @@ export function TicketMapResult({ run, plan }: { run: Run; plan: Plan }) {
     <>
       <section className="flex flex-col gap-3">
         <ApprovalTitle>Start with this map?</ApprovalTitle>
-        <p className="text-text-muted">{startOf(run, plan)}</p>
+        <p className="text-text-muted">{startOf(run, settings)}</p>
         <Button variant="filled" onClick={() => approve(run.id)}>
           Approve and start
         </Button>
       </section>
-      <Models run={run} plan={plan} />
+      <Models run={run} settings={settings} />
       <ChangeOrder />
     </>
   );
 }
 
-function Models({ run, plan }: { run: Run; plan: Plan }) {
-  const choose = useAppStore((state) => state.planImplementation);
+function Models({ run, settings }: { run: Run; settings: BuildSettings }) {
+  const choose = useAppStore((state) => state.chooseBuildSettings);
   const modelOptions = exampleModels.map((model) => ({
     value: modelName(model),
     label: modelName(model),
   }));
-  const named = (name: string) =>
-    exampleModels.find((model) => modelName(model) === name) as Model;
+  /** Takes the model chosen by name for a role. */
+  const chooseFor =
+    (role: "orchestrator" | "implementer") => (name: string) => {
+      const model = exampleModels.find((one) => modelName(one) === name);
+      if (model) choose(run.id, { [role]: model });
+    };
 
   return (
     <section className="flex flex-col gap-3 border-border-hairline border-t pt-5">
@@ -94,17 +98,17 @@ function Models({ run, plan }: { run: Run; plan: Plan }) {
         label="Orchestrator"
         value={modelName(run.orchestrator.model)}
         options={modelOptions}
-        onChange={(name) => choose(run.id, { orchestrator: named(name) })}
+        onChange={chooseFor("orchestrator")}
       />
       <Choice
         label="Implementer"
-        value={modelName(plan.implementer)}
+        value={modelName(settings.implementer)}
         options={modelOptions}
-        onChange={(name) => choose(run.id, { implementer: named(name) })}
+        onChange={chooseFor("implementer")}
       />
       <Choice
         label="Running at once"
-        value={String(plan.atOnce)}
+        value={String(settings.atOnce)}
         options={atOnceChoices.map((atOnce) => ({
           value: String(atOnce),
           label: atOnceName(atOnce),
@@ -115,15 +119,7 @@ function Models({ run, plan }: { run: Run; plan: Plan }) {
   );
 }
 
-function Choice({
-  label,
-  ...dropdown
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
+function Choice({ label, ...dropdown }: DropdownChoice & { label: string }) {
   const id = useId();
 
   return (

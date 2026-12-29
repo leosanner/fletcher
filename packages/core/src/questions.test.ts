@@ -1,12 +1,5 @@
 import { expect, test } from "vitest";
 import {
-  approvePrd,
-  approveTicketMap,
-  askForChanges,
-  planImplementation,
-} from "./approvals";
-import { exampleReply, exampleRuns } from "./examples";
-import {
   answerQuestion,
   answerText,
   askRound,
@@ -107,7 +100,7 @@ test("sending accepts what is unanswered and keeps what is written", () => {
 test("after the last round the PRD waits for the developer", () => {
   let run = sendRound(asked());
   run = sendRound(askRound(run, [question(3)]));
-  run = finishQuestions(run, 12);
+  run = finishQuestions(run);
 
   expect(step(run, "Questions")).toEqual({
     name: "Questions",
@@ -117,89 +110,7 @@ test("after the last round the PRD waits for the developer", () => {
   expect(step(run, "PRD")).toEqual({
     name: "PRD",
     status: "waiting",
-    summary: "Spec #12",
+    summary: "Review it",
   });
   expect(waitingCount(run)).toBe(1);
-});
-
-test("the example agent asks two rounds and then writes the PRD", () => {
-  let run = exampleReply(started());
-  expect(run.questions?.open?.map((one) => one.number)).toEqual([
-    1, 2, 3, 4, 5,
-  ]);
-  run = exampleReply(sendRound(run));
-  expect(run.questions?.open?.map((one) => one.number)).toEqual([6, 7, 8, 9]);
-  run = exampleReply(sendRound(run));
-  expect(step(run, "Questions")?.summary).toBe("9 answered");
-  expect(step(run, "PRD")).toMatchObject({
-    status: "waiting",
-    summary: "Spec #50",
-  });
-});
-
-test("the example agent says nothing while a round waits", () => {
-  const run = asked();
-  expect(exampleReply(run)).toBe(run);
-});
-
-test("the main example run shows what its questions were answered", () => {
-  const main = exampleRuns.find((run) => run.id === "user-invites");
-  expect(main?.questions?.answered.flat()).toHaveLength(9);
-  expect(main?.questions?.answered[1].map(answerText)).toContain(
-    "3 days. Our customers are strict about this.",
-  );
-});
-
-/** A new run of the example agent, at its PRD. */
-function atPrd() {
-  let run = exampleReply(started());
-  run = exampleReply(sendRound(run));
-  return exampleReply(sendRound(run));
-}
-
-test("the example agent revises the PRD it is asked to change", () => {
-  const written = atPrd();
-  expect(written.prd?.spec).toBe(50);
-  const run = exampleReply(askForChanges(written, "Links last a day."));
-  expect(step(run, "PRD")?.status).toBe("waiting");
-  expect(run.prd?.sections.at(-1)).toEqual({
-    title: "Changes you asked for",
-    text: ["Links last a day."],
-  });
-  const again = exampleReply(askForChanges(run, "No limit."));
-  expect(again.prd?.sections.at(-1)?.text).toEqual([
-    "Links last a day.",
-    "No limit.",
-  ]);
-  expect(again.prd?.sections).toHaveLength(run.prd?.sections.length ?? 0);
-});
-
-test("the example agent cuts the approved PRD into a ticket map", () => {
-  const run = exampleReply(approvePrd(atPrd()));
-  expect(step(run, "Tickets")?.status).toBe("waiting");
-  expect(run.tickets.map((one) => [one.number, one.blockedBy])).toEqual([
-    [51, []],
-    [52, [51]],
-    [53, [51]],
-    [54, [52, 53]],
-    [55, [52]],
-  ]);
-  expect(run.plan).toEqual({
-    implementer: { provider: "Claude", name: "Sonnet" },
-    atOnce: 3,
-  });
-});
-
-test("what starts has the session of the implementer's provider", () => {
-  const map = exampleReply(approvePrd(atPrd()));
-  const started = (name: "Claude" | "Codex") =>
-    exampleReply(
-      approveTicketMap(
-        planImplementation(map, {
-          implementer: { provider: name, name: "Any" },
-        }),
-      ),
-    ).tickets[0].work?.recording;
-  expect(started("Claude")).toBe("claude/fix-bug");
-  expect(started("Codex")).toBe("codex/fix-bug");
 });
