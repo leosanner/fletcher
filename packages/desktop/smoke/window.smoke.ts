@@ -168,3 +168,26 @@ test("the screens stay usable at 1200 by 800", async ({ app, page }) => {
     await expect(control).toBeInViewport({ ratio: 1 });
   }
 });
+
+test("a test run keeps the window out of the way", async ({ app, page }) => {
+  await page.getByRole("heading").waitFor();
+  const state = await app.evaluate(({ app, BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    return {
+      visible: window.isVisible(),
+      focused: window.isFocused(),
+      dockIcon: app.dock?.isVisible() ?? false,
+    };
+  });
+  expect(state).toEqual({ visible: false, focused: false, dockIcon: false });
+
+  // Animation frames keep coming although nothing is on the screen.
+  const elapsed = await page.evaluate(async () => {
+    const start = performance.now();
+    for (let frame = 0; frame < 30; frame++) {
+      await new Promise(requestAnimationFrame);
+    }
+    return performance.now() - start;
+  });
+  expect(elapsed).toBeLessThan(2000);
+});

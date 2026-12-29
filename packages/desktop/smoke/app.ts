@@ -15,6 +15,11 @@ export const test = base.extend<{ app: ElectronApplication }>({
     delete process.env.ELECTRON_RENDERER_URL;
     const app = await _electron.launch({
       args: [join(import.meta.dirname, "..")],
+      // The window is never shown: a test run must not interrupt anyone.
+      env: { ...process.env, FLETCHER_HIDDEN_WINDOW: "1" } as Record<
+        string,
+        string
+      >,
     });
     await use(app);
     await app.close();

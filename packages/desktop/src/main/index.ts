@@ -1,8 +1,18 @@
 import { join } from "node:path";
 import { app, BrowserWindow } from "electron";
 
+// Set by the window tests, so that they never get in the developer's way.
+const hidden = process.env.FLETCHER_HIDDEN_WINDOW === "1";
+
+// Before the app finishes launching, so that it never takes the focus or gets
+// an icon in the Dock.
+if (hidden && process.platform === "darwin") {
+  app.setActivationPolicy("prohibited");
+}
+
 function createWindow() {
   const window = new BrowserWindow({
+    show: !hidden,
     // The size of the design, without the window's frame.
     width: 1440,
     height: 900,
@@ -12,6 +22,8 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // A hidden window would otherwise slow its timers and animation frames.
+      backgroundThrottling: !hidden,
     },
   });
 
