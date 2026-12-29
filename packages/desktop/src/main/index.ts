@@ -3,8 +3,10 @@ import { app, BrowserWindow } from "electron";
 
 function createWindow() {
   const window = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    // The size of the design, without the window's frame.
+    width: 1440,
+    height: 900,
+    useContentSize: true,
     webPreferences: {
       preload: join(import.meta.dirname, "../preload/index.cjs"),
       contextIsolation: true,
