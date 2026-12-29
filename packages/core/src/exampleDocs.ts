@@ -1,4 +1,5 @@
 // The docs the invented agent writes. Invented, like the rest of examples.ts.
+import { answerText } from "./questions";
 import type { DocFile, Run } from "./run";
 
 const file = (name: string, lines: string[]): DocFile => ({
@@ -7,8 +8,17 @@ const file = (name: string, lines: string[]): DocFile => ({
   text: lines.join("\n"),
 });
 
+/**
+ * How long a link of the invented feature lasts, in the words of the answer to
+ * the seventh question, so that nothing written afterwards contradicts it.
+ */
+export function linkLife(questions: Run["questions"]): string {
+  const asked = questions?.answered.flat().find((one) => one.number === 7);
+  return (asked && answerText(asked)) ?? "not decided.";
+}
+
 /** The docs of the invented spec, which a PRD is about. */
-const inviteDocs = (): DocFile[] => [
+const inviteDocs = (lasts: string): DocFile[] => [
   file("README.md", [
     "# User invites",
     "",
@@ -20,7 +30,9 @@ const inviteDocs = (): DocFile[] => [
     "",
     "## Links",
     "",
-    "A link lasts 3 days. After that it explains how to ask for a new one. Admins can resend or revoke an open invite at any time.",
+    `How long a link lasts: ${lasts}`,
+    "",
+    "An expired link explains how to ask for a new one. Admins can resend or revoke an open invite at any time.",
     "",
     "## Example",
     "",
@@ -50,7 +62,7 @@ const inviteDocs = (): DocFile[] => [
     "| What | Limit |",
     "| --- | --- |",
     "| Open invites for a team | 50 |",
-    "| Days a link lasts | 3 |",
+    `| How long a link lasts | ${lasts.replaceAll("|", "\\|")} |`,
   ]),
   file("CHANGELOG.md", [
     "# Changelog",
@@ -91,7 +103,9 @@ const changesHeading = "## Changes you asked for";
 export function exampleDocFiles(run: Run): DocFile[] {
   if (!run.docs) {
     const all = run.tickets.every((ticket) => ticket.status === "done");
-    return run.prd && all ? inviteDocs() : ticketDocs(run);
+    return run.prd && all
+      ? inviteDocs(linkLife(run.questions))
+      : ticketDocs(run);
   }
   const asked = run.docs.changesAsked.map(
     // A list item is one line.

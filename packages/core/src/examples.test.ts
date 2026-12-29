@@ -8,7 +8,13 @@ import {
 import { exampleMoment, exampleReply, exampleRuns } from "./examples";
 import { approveDocs, askForDocChanges } from "./finish";
 import { answerPermission, finishImplementationIfDone } from "./implementation";
-import { answerText, askRound, sendRound, startRun } from "./questions";
+import {
+  answerQuestion,
+  answerText,
+  askRound,
+  sendRound,
+  startRun,
+} from "./questions";
 import { type Model, type Run, waitingItems } from "./run";
 
 const opus = { provider: "Claude", name: "Opus" } as const;
@@ -277,4 +283,22 @@ test("the docs of a run with skipped tickets say only what was built", () => {
   );
   expect(run.docs?.files[0].text).toContain("## Invite model and table");
   expect(run.docs?.files[0].text).not.toContain("## Accept invite page");
+});
+
+/** Everything the invented agent wrote about the invite feature. */
+const written = (run: Run) =>
+  JSON.stringify([run.prd?.sections, run.docs?.files]);
+
+test("a new run's PRD and docs say how long a link lasts as it was answered", () => {
+  const run = atDocs();
+  expect(written(run)).toContain("7 days, and an admin can send a new one.");
+  expect(written(run)).not.toContain("3 days");
+});
+
+test("an answer in the developer's words reaches the PRD", () => {
+  let run = exampleReply(sendRound(exampleReply(started())));
+  run = answerQuestion(run, 7, { written: "A single day." });
+  run = exampleReply(sendRound(run));
+  expect(written(run)).toContain("A single day.");
+  expect(written(run)).not.toContain("7 days");
 });

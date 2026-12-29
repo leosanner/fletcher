@@ -4,7 +4,7 @@
 // recording show all a ticket says happened: #21 replays the subagent, and not
 // the stopped turn.
 import { proposeTickets } from "./approvals";
-import { exampleDocFiles } from "./exampleDocs";
+import { exampleDocFiles, linkLife } from "./exampleDocs";
 import { openPr, passCheck, passOpenTime, writeDocs } from "./finish";
 import { acceptTicket, askPermission, passTime } from "./implementation";
 import { askRound, finishQuestions } from "./questions";
@@ -114,7 +114,11 @@ function nextSpec(others: Run[]) {
 }
 
 /** The PRD the invented agent writes, whatever the idea is. */
-function examplePrd(spec: number, model: Model): Prd {
+function examplePrd(
+  spec: number,
+  model: Model,
+  questions: Run["questions"],
+): Prd {
   return {
     spec,
     model,
@@ -126,7 +130,7 @@ function examplePrd(spec: number, model: Model): Prd {
       },
       {
         title: "Solution",
-        text: "An admin enters an email and picks a role. The person gets a link, confirms, and joins the team. Links last 3 days and can be revoked from settings.",
+        text: "An admin enters an email and picks a role. The person gets a link, confirms, and joins the team. Links can be revoked from settings.",
       },
       {
         title: "User stories",
@@ -139,7 +143,7 @@ function examplePrd(spec: number, model: Model): Prd {
       },
       {
         title: "Decisions",
-        text: "Only admins can invite. A team can have 50 open invites. Someone who already has an account confirms before joining.",
+        text: `Only admins can invite. A team can have 50 open invites. Someone who already has an account confirms before joining. How long a link lasts: ${linkLife(questions)}`,
       },
       {
         title: "Testing",
@@ -373,7 +377,7 @@ export function exampleReply(run: Run, others: Run[] = []): Run {
     if (next) return askRound(run, next);
     return finishQuestions(
       run,
-      examplePrd(nextSpec(others), run.questions.model),
+      examplePrd(nextSpec(others), run.questions.model, run.questions),
     );
   }
   if (run.prd && stepStatus(run, "PRD") === "running") {
@@ -433,7 +437,7 @@ export const exampleRuns: Run[] = [
     orchestrator: { model: opus, verdict: "Accepted #13" },
     steps: implementing(12, exampleRounds.flat().length, 5),
     questions: answeredQuestions(opus),
-    prd: examplePrd(12, opus),
+    prd: examplePrd(12, opus, answeredQuestions(opus)),
     buildSettings: { implementer: sonnet, atOnce: 3 },
     tickets: [
       {
