@@ -13,7 +13,9 @@ import {
   type BuildChange,
   chooseBuildSettings,
   exampleAccounts,
+  exampleModels,
   exampleMoment,
+  examplePlanningModel,
   exampleReply,
   exampleRuns,
   isUnderWay,
@@ -42,8 +44,6 @@ export type Selection =
 /** Its id on the canvas. */
 export const selectionId = (selection: Selection) =>
   selection.kind === "step" ? selection.name : String(selection.number);
-
-export const planningModel: Model = { provider: "Claude", name: "Opus" };
 
 /** The steps whose work waits for an approval, or a note on what to change. */
 export type ApprovableStep = "PRD" | "Document";
@@ -81,6 +81,10 @@ const opensExpanded: Step["name"][] = ["Questions", "PRD", "Document"];
 
 type AppState = {
   accounts: Account[];
+  /** The models that can be chosen for a role. */
+  models: Model[];
+  /** The model that asks a new run's questions. */
+  planningModel: Model;
   runs: Run[];
   recordings: Map<RecordingName, Recording>;
   /** When each replayed session was first looked at, by run and ticket. */
@@ -207,6 +211,8 @@ const stepDetails = (name: Step["name"]) => ({
 
 export const useAppStore = create<AppState>()((set, get) => ({
   accounts: exampleAccounts,
+  models: exampleModels,
+  planningModel: examplePlanningModel,
   runs: exampleRuns,
   recordings,
   replayStarts: {},
@@ -301,7 +307,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         id: `run-${state.runs.length + 1}`,
         project,
         idea,
-        model: planningModel,
+        model: state.planningModel,
       });
       if (!run) return {};
       return {

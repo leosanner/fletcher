@@ -1,6 +1,5 @@
 import {
   type BuildSettings,
-  exampleModels,
   mostAtOnce,
   type Run,
   readyTickets,
@@ -75,14 +74,15 @@ export function TicketMapResult({
 
 function Models({ run, settings }: { run: Run; settings: BuildSettings }) {
   const choose = useAppStore((state) => state.chooseBuildSettings);
-  const modelOptions = exampleModels.map((model) => ({
+  const models = useAppStore((state) => state.models);
+  const modelOptions = models.map((model) => ({
     value: modelName(model),
     label: modelName(model),
   }));
   /** Takes the model chosen by name for a role. */
   const chooseFor =
     (role: "orchestrator" | "implementer") => (name: string) => {
-      const model = exampleModels.find((one) => modelName(one) === name);
+      const model = models.find((one) => modelName(one) === name);
       if (model) choose(run.id, { [role]: model });
     };
 

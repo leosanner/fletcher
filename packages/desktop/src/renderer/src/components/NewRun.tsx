@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { planningModel, useAppStore } from "../store";
+import { useAppStore } from "../store";
 import { Button } from "./Button";
 import { Dropdown } from "./Dropdown";
 
@@ -8,6 +8,7 @@ export function NewRun() {
   const runs = useAppStore((state) => state.runs);
   const selected = useAppStore((state) => state.selectedRunId);
   const startRun = useAppStore((state) => state.startRun);
+  const planningModel = useAppStore((state) => state.planningModel);
   const projects = [...new Set(runs.map((run) => run.project))];
   const [project, setProject] = useState(
     () => runs.find((run) => run.id === selected)?.project ?? projects[0],

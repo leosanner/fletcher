@@ -1,9 +1,4 @@
-import {
-  exampleModels,
-  type Problem,
-  type Run,
-  type Ticket,
-} from "@fletcher/core";
+import type { Problem, Run, Ticket } from "@fletcher/core";
 import { useId, useState } from "react";
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
@@ -44,6 +39,7 @@ function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
   const retry = useAppStore((state) => state.retryWithModel);
   const [name, setName] = useState(modelName(ticket.model));
   const id = useId();
+  const models = useAppStore((state) => state.models);
 
   return (
     <>
@@ -55,7 +51,7 @@ function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
           id={id}
           value={name}
           onChange={setName}
-          options={exampleModels.map((model) => ({
+          options={models.map((model) => ({
             value: modelName(model),
             label: modelName(model),
           }))}
@@ -66,7 +62,7 @@ function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
       <Button
         variant="filled"
         onClick={() => {
-          const model = exampleModels.find((one) => modelName(one) === name);
+          const model = models.find((one) => modelName(one) === name);
           if (model) retry(run.id, ticket.number, model);
         }}
       >

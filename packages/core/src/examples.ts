@@ -32,6 +32,9 @@ const codex: Model = { provider: "Codex", name: "gpt-6.2-sol" };
 /** The models that can be chosen for a role. */
 export const exampleModels: Model[] = [opus, sonnet, codex];
 
+/** The model that asks the questions of a new run. */
+export const examplePlanningModel = opus;
+
 function ask(
   number: number,
   title: string,
