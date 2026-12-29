@@ -5,11 +5,7 @@ import {
   type Answer,
   answerPermission,
   answerQuestion,
-  approveDocs,
-  approvePrd,
   approveTicketMap,
-  askForChanges,
-  askForDocChanges,
   type BuildChange,
   chooseBuildSettings,
   exampleAccounts,
@@ -37,6 +33,7 @@ import {
 } from "@fletcher/core";
 import { create } from "zustand";
 import { recordings } from "./recordings";
+import { type ApprovableStep, stepFacts } from "./steps";
 
 /** The part of a run whose details are open. */
 export type Selection =
@@ -46,39 +43,8 @@ export type Selection =
 export const selectionId = (selection: Selection) =>
   selection.kind === "step" ? selection.name : String(selection.number);
 
-/** The steps whose work waits for an approval, or a note on what to change. */
-export type ApprovableStep = "PRD" | "Document";
-
 export const changeNoteKey = (runId: string, step: ApprovableStep) =>
   `${runId}/${step}`;
-
-/** What approving and sending back do, and what there is to see next. */
-const approvals = {
-  PRD: {
-    approve: approvePrd,
-    sendBack: askForChanges,
-    next: "Tickets",
-    startsMoving: false,
-  },
-  // The pull request's checks go on from its approval.
-  Document: {
-    approve: approveDocs,
-    sendBack: askForDocChanges,
-    next: "PR",
-    startsMoving: true,
-  },
-} satisfies Record<
-  ApprovableStep,
-  {
-    approve: (run: Run) => Run;
-    sendBack: (run: Run, note: string) => Run;
-    next: Step["name"];
-    startsMoving: boolean;
-  }
->;
-
-/** These steps have much to read, so their details open expanded. */
-const opensExpanded: Step["name"][] = ["Questions", "PRD", "Document"];
 
 type AppState = {
   accounts: Account[];
@@ -251,7 +217,7 @@ const updateRun = (runs: Run[], id: string, to: (run: Run) => Run) =>
 /** What opening a step's details, from anywhere, shows. */
 const stepDetails = (name: Step["name"]) => ({
   selection: { kind: "step", name } satisfies Selection,
-  detailsExpanded: opensExpanded.includes(name),
+  detailsExpanded: stepFacts[name].opensExpanded,
 });
 
 export const useAppStore = create<AppState>()((set, get) => ({
@@ -391,16 +357,17 @@ export const useAppStore = create<AppState>()((set, get) => ({
       };
     }),
   approve: (runId, step) =>
-    set((state) => ({
-      runs: updateRun(state.runs, runId, (run) =>
-        exampleReply(approvals[step].approve(run)),
-      ),
-      movingRuns: approvals[step].startsMoving
-        ? withMoving(state.movingRuns, runId)
-        : state.movingRuns,
-      showResult: true,
-      ...stepDetails(approvals[step].next),
-    })),
+    set((state) => {
+      const { approve, next, startsMoving } = stepFacts[step].approval;
+      return {
+        runs: updateRun(state.runs, runId, (run) => exampleReply(approve(run))),
+        movingRuns: startsMoving
+          ? withMoving(state.movingRuns, runId)
+          : state.movingRuns,
+        showResult: true,
+        ...stepDetails(next),
+      };
+    }),
   changeNotes: {},
   setChangeNote: (runId, step, note) =>
     set((state) => ({
@@ -415,7 +382,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       const note = state.changeNotes[key] ?? "";
       return {
         runs: updateRun(state.runs, runId, (run) =>
-          exampleReply(approvals[step].sendBack(run, note)),
+          exampleReply(stepFacts[step].approval.sendBack(run, note)),
         ),
         changeNotes: { ...state.changeNotes, [key]: undefined },
         showResult: true,

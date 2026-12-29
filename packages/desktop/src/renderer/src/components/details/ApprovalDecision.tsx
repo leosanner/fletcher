@@ -1,6 +1,7 @@
 import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
-import { type ApprovableStep, changeNoteKey, useAppStore } from "../../store";
+import type { ApprovableStep } from "../../steps";
+import { changeNoteKey, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { WaitingTitle } from "./WaitingTitle";
 

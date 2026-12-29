@@ -1,24 +1,17 @@
-import {
-  type Run,
-  type Step,
-  type WaitingItem,
-  waitingItems,
-} from "@fletcher/core";
+import { type Run, type WaitingItem, waitingItems } from "@fletcher/core";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useRef, useState } from "react";
+import { stepFacts } from "../steps";
 import { useAppStore } from "../store";
 import { StatusMark } from "./StatusMark";
 import { ticketWord } from "./status";
 
-const approvals: Partial<Record<Step["name"], string>> = {
-  Questions: "Answer the questions",
-  PRD: "Approve the PRD",
-  Tickets: "Approve the ticket map",
-};
-
 /** What the list says of one thing that waits. */
 function describe(run: Run, item: WaitingItem) {
-  if (item.kind === "step") return approvals[item.name] ?? item.name;
+  if (item.kind === "step") {
+    const facts = stepFacts[item.name];
+    return "waits" in facts ? facts.waits : item.name;
+  }
   const ticket = run.tickets.find((one) => one.number === item.number);
   const why = item.permission
     ? " · Permission request"

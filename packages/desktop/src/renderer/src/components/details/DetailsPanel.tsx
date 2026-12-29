@@ -1,6 +1,6 @@
 import type { Run, Step } from "@fletcher/core";
 import * as Tabs from "@radix-ui/react-tabs";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Selection, selectionId, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
@@ -156,56 +156,56 @@ function describe(run: Run, selection: Selection) {
   };
 }
 
+/**
+ * What there is to show of each step, beside its name. Nothing for one that has
+ * made nothing yet.
+ */
+const stepViews: Record<
+  Step["name"],
+  (run: Run) => { above: string; title?: string; result: ReactNode } | undefined
+> = {
+  // The questions go by who asks them.
+  Questions: ({ id, questions }) =>
+    questions && {
+      above: modelName(questions.model),
+      result: <Questions runId={id} questions={questions} />,
+    },
+  PRD: (run) =>
+    run.prd && {
+      above: `Spec #${run.prd.spec}`,
+      title: run.title,
+      result: <PrdResult run={run} prd={run.prd} />,
+    },
+  Tickets: (run) =>
+    run.buildSettings && {
+      above: `Milestone ${run.title}`,
+      title: "Ticket map",
+      result: <TicketMapResult run={run} settings={run.buildSettings} />,
+    },
+  Implementation: () => undefined,
+  Document: (run) =>
+    run.docs && {
+      above: `docs/features/${run.branch.replace(/^feat\//, "")}`,
+      result: <DocsResult run={run} docs={run.docs} />,
+    },
+  PR: (run) =>
+    run.pr && {
+      above: `#${run.pr.number}`,
+      title: run.pr.title,
+      result: <PrResult run={run} pr={run.pr} />,
+    },
+};
+
 function describeStep(run: Run, name: Step["name"]) {
-  const step = {
+  return {
     firstTab: "result",
     above: "Step",
     title: name as string,
     model: undefined,
     result: nothingYet,
     session: <NoSession />,
+    ...stepViews[name](run),
   };
-  const { questions, prd, buildSettings, docs, pr } = run;
-  // The questions go by who asks them.
-  if (name === "Questions" && questions) {
-    return {
-      ...step,
-      above: modelName(questions.model),
-      result: <Questions runId={run.id} questions={questions} />,
-    };
-  }
-  if (name === "PRD" && prd) {
-    return {
-      ...step,
-      above: `Spec #${prd.spec}`,
-      title: run.title,
-      result: <PrdResult run={run} prd={prd} />,
-    };
-  }
-  if (name === "Tickets" && buildSettings) {
-    return {
-      ...step,
-      above: `Milestone ${run.title}`,
-      title: "Ticket map",
-      result: <TicketMapResult run={run} settings={buildSettings} />,
-    };
-  }
-  if (name === "Document" && docs) {
-    return {
-      ...step,
-      above: `docs/features/${run.branch.replace(/^feat\//, "")}`,
-      result: <DocsResult run={run} docs={docs} />,
-    };
-  }
-  if (name === "PR" && pr) {
-    return {
-      ...step,
-      above: `#${pr.number}`,
-      title: pr.title,
-      result: <PrResult run={run} pr={pr} />,
-    };
-  }
-  return step;
 }
 
 function Tab({ value, children }: { value: string; children: string }) {
