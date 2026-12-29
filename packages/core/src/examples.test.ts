@@ -15,6 +15,7 @@ import {
   sendRound,
   startRun,
 } from "./questions";
+import { tryAgain } from "./recovery";
 import { type Model, type Run, waitingItems } from "./run";
 
 const opus = { provider: "Claude", name: "Opus" } as const;
@@ -252,7 +253,7 @@ test("the example agent opens the pull request, and its checks pass", () => {
   expect(exampleMoment(run)).toBe(run);
 });
 
-test("an example run without a PRD finishes with docs of its own tickets", () => {
+test("another example run finishes with docs of its own tickets", () => {
   const csv = exampleRuns.find((run) => run.id === "export-to-csv");
   if (!csv) throw new Error("It is not there");
   const written = after(exampleReply(csv), 120);
@@ -301,4 +302,22 @@ test("an answer in the developer's words reaches the PRD", () => {
   run = exampleReply(sendRound(run));
   expect(written(run)).toContain("A single day.");
   expect(written(run)).not.toContain("7 days");
+});
+
+test("every finished step of an example run has something to show", () => {
+  for (const run of exampleRuns) {
+    const rounds = run.questions?.answered.flat();
+    expect(step(run, "Questions")?.summary).toBe(`${rounds?.length} answered`);
+    expect(step(run, "PRD")?.summary).toBe(`Spec #${run.prd?.spec}`);
+    expect(run.prd?.sections).not.toHaveLength(0);
+    expect(run.buildSettings).toBeDefined();
+  }
+});
+
+test("only the invite feature's tickets ask and are rejected", () => {
+  const pricing = exampleRuns.find((run) => run.id === "new-pricing-page");
+  if (!pricing) throw new Error("It is not there");
+  const run = after(exampleReply(tryAgain(pricing, 32, "")), 120);
+  expect(run.tickets.some((one) => one.permission)).toBe(false);
+  expect(statusOf(run)).toEqual(["done", "done", "done", "done"]);
 });

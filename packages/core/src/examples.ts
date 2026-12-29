@@ -5,6 +5,7 @@
 // the stopped turn.
 import { proposeTickets } from "./approvals";
 import { exampleDocFiles, linkLife } from "./exampleDocs";
+import { describedSpec, isOtherSpec } from "./exampleSpecs";
 import { openPr, passCheck, passOpenTime, writeDocs } from "./finish";
 import { acceptTicket, askPermission, passTime } from "./implementation";
 import { askRound, finishQuestions } from "./questions";
@@ -112,7 +113,7 @@ function nextSpec(others: Run[]) {
     other.prd?.spec ?? 0,
     ...other.tickets.map((ticket) => ticket.number),
   ]);
-  // The examples that show no spec have numbers below 50.
+  // The example runs have numbers below 50.
   return Math.floor(Math.max(40, ...taken) / 10) * 10 + 10;
 }
 
@@ -269,11 +270,20 @@ const exampleRequests: Record<
  */
 const rejectedOnce = 5;
 
+/**
+ * The spec of a run that builds the invented invite feature, whose tickets the
+ * invented agent knows by their place in it.
+ */
+const inviteSpec = ({ prd }: Run) =>
+  prd && !isOtherSpec(prd.spec) ? prd.spec : undefined;
+
 /** What the invented agent does with a running ticket at this second of work. */
 function exampleWork(run: Run, ticket: Ticket): Run {
   const { number, model, permission, work } = ticket;
   if (ticket.status !== "running" || !work) return run;
-  const asks = run.prd && exampleRequests[number - run.prd.spec];
+  const spec = inviteSpec(run);
+  const place = spec === undefined ? undefined : number - spec;
+  const asks = place === undefined ? undefined : exampleRequests[place];
   // A ticket that was under way before is past the second to ask at.
   if (
     asks &&
@@ -289,7 +299,7 @@ function exampleWork(run: Run, ticket: Ticket): Run {
     commits: work.commits + 2,
     tokens: 30_000 + work.seconds * 40,
   };
-  if (run.prd && number - run.prd.spec === rejectedOnce && !work.rejections) {
+  if (place === rejectedOnce && !work.rejections) {
     return rejectTicket(
       run,
       number,
@@ -321,7 +331,7 @@ function examplePrTitle({ id, title }: Run) {
 /** The pull request of a run that has its docs, the next number after its own. */
 function examplePr(run: Run): Run {
   const numbers = run.tickets.map((ticket) => ticket.number);
-  // The examples without a PRD number their tickets right after their spec.
+  // Without a PRD, the tickets are numbered right after their spec.
   const spec = run.prd?.spec ?? Math.min(...numbers) - 1;
   const commits = run.tickets
     .filter((ticket) => ticket.status === "done")
@@ -394,7 +404,7 @@ export function exampleReply(run: Run, others: Run[] = []): Run {
   }
   if (stepStatus(run, "Implementation") === "running") return withSessions(run);
   if (stepStatus(run, "Document") === "running") {
-    return writeDocs(run, exampleDocFiles(run));
+    return writeDocs(run, exampleDocFiles(run, inviteSpec(run) !== undefined));
   }
   if (stepStatus(run, "PR") === "running") return examplePr(run);
   return run;
@@ -524,6 +534,7 @@ export const exampleRuns: Run[] = [
     elapsedMinutes: 34,
     orchestrator: { model: opus, verdict: "Accepted #21" },
     steps: implementing(20, 6, 3),
+    ...describedSpec(20, opus, codex),
     tickets: [
       {
         number: 21,
@@ -584,6 +595,7 @@ export const exampleRuns: Run[] = [
     elapsedMinutes: 58,
     orchestrator: { model: opus, verdict: "Rejected #32 twice" },
     steps: implementing(30, 7, 4),
+    ...describedSpec(30, opus, sonnet),
     tickets: [
       {
         number: 31,
@@ -659,6 +671,7 @@ export const exampleRuns: Run[] = [
     elapsedMinutes: 20,
     orchestrator: { model: opus },
     steps: implementing(40, 4, 2),
+    ...describedSpec(40, opus, sonnet),
     tickets: [
       {
         number: 41,

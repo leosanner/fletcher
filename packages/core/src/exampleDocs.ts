@@ -74,7 +74,7 @@ const inviteDocs = (lasts: string): DocFile[] => [
   ]),
 ];
 
-/** Docs of what a run built, when its PRD does not say what that was. */
+/** Docs of what a run built, from its tickets. */
 function ticketDocs({ title, tickets }: Run): DocFile[] {
   const built = tickets.filter((ticket) => ticket.status === "done");
   return [
@@ -100,10 +100,10 @@ function ticketDocs({ title, tickets }: Run): DocFile[] {
 const changesHeading = "## Changes you asked for";
 
 /** The docs to write: the first time, or again with what was asked for. */
-export function exampleDocFiles(run: Run): DocFile[] {
+export function exampleDocFiles(run: Run, invites: boolean): DocFile[] {
   if (!run.docs) {
     const all = run.tickets.every((ticket) => ticket.status === "done");
-    return run.prd && all
+    return invites && all
       ? inviteDocs(linkLife(run.questions))
       : ticketDocs(run);
   }
