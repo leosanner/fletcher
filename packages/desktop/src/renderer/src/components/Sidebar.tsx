@@ -2,7 +2,7 @@ import { productName, type Run, runActivity } from "@fletcher/core";
 import logo from "../assets/logo.svg";
 import { useAppStore } from "../store";
 import { Button } from "./Button";
-import { StatusMark } from "./StatusMark";
+import { StatusIcon } from "./StatusIcon";
 import { statusWords } from "./status";
 
 export function Sidebar() {
@@ -92,20 +92,23 @@ function RunLink({ run }: { run: Run }) {
     <button
       type="button"
       aria-current={selected}
-      // The design marks a run with a color alone; hovering gives the word.
-      title={activity === "idle" ? undefined : statusWords[activity]}
       onClick={() => selectRun(run.id)}
-      className={`flex w-full items-center gap-2 px-2 py-1.5 text-left ${
+      className={`flex w-full flex-col gap-0.5 px-2 py-1.5 text-left ${
         selected ? "bg-bg-raised text-text-primary" : "text-text-muted"
       }`}
     >
-      <span className="mr-auto truncate">{run.title}</span>
-      {activity !== "idle" && (
-        <>
-          <span className="sr-only">{statusWords[activity]}</span>
-          <StatusMark status={activity} />
-        </>
-      )}
+      <span className="w-full truncate">{run.title}</span>
+      {activity !== "idle" && <ActivityWord activity={activity} />}
     </button>
+  );
+}
+
+/** What a run is doing, with the icon and the word the canvas uses. */
+function ActivityWord({ activity }: { activity: "waiting" | "running" }) {
+  return (
+    <span className="flex items-center gap-1.5 font-mono text-mono-small text-text-muted">
+      <StatusIcon status={activity} />
+      {statusWords[activity]}
+    </span>
   );
 }

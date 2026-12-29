@@ -1,7 +1,7 @@
 // The functions passed to `page.evaluate` run in the page.
 /// <reference lib="dom" />
 import { expect } from "@playwright/test";
-import { openRepository, tabTo, test } from "./app";
+import { boxOf, openRepository, tabTo, test } from "./app";
 
 test("the built app opens a window showing the first screen", async ({
   app,
@@ -77,6 +77,21 @@ test("choosing a run in the sidebar switches to it", async ({ page }) => {
     topBar.getByRole("heading", { name: "Export to CSV" }),
   ).toBeVisible();
   await expect(topBar).not.toContainText("waiting for you");
+});
+
+test("the sidebar says what a run is doing with an icon and a word", async ({
+  page,
+}) => {
+  await openRepository(page);
+  for (const [name, word] of [
+    ["User invites", "Waiting for you"],
+    ["Export to CSV", "Running"],
+  ]) {
+    const run = page.getByRole("button", { name: new RegExp(name) });
+    await expect(run.locator("img")).toBeVisible();
+    // The word is there to be read, not only by a screen reader.
+    expect((await boxOf(run.getByText(word))).width).toBeGreaterThan(20);
+  }
 });
 
 test("the sidebar collapses and opens again", async ({ page }) => {
