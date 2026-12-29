@@ -9,8 +9,8 @@ export function FirstOpen() {
 
   return (
     // `m-auto` centers the block and still lets a short window scroll to it.
-    <div className="m-auto flex w-[480px] flex-col items-start gap-[28px] py-[24px]">
-      <div className="flex flex-col gap-[10px]">
+    <div className="m-auto flex w-120 flex-col items-start gap-7 py-6">
+      <div className="flex flex-col gap-2.5">
         <h1 className="text-display">Open a repository to start</h1>
         <p className="text-text-muted">
           Fletcher runs your development workflow on it, using the agents you
@@ -25,7 +25,7 @@ export function FirstOpen() {
           {accounts.map((account) => (
             <li
               key={account.name}
-              className="flex items-center gap-[8px] border-border-hairline border-t py-[11px]"
+              className="flex items-center gap-2 border-border-hairline border-t py-2.75"
             >
               <span className="text-title">{account.name}</span>
               <span className="ml-auto font-mono text-mono text-text-muted">

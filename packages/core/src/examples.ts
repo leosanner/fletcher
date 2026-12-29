@@ -1,14 +1,14 @@
 // Invented data. It must stay consistent with what the integration spike found,
 // and the app marks it as example data.
-import type { Run, Status, Step } from "./run";
+import type { Run, Step } from "./run";
 
-export type Account = {
-  name: "Claude" | "GitHub" | "Codex";
-  signedIn: boolean;
-  /** What to do when not signed in. */
-  hint?: string;
-};
+export type Account = { name: "Claude" | "GitHub" | "Codex" } & (
+  | { signedIn: true }
+  /** `hint` says what to do to sign in. */
+  | { signedIn: false; hint: string }
+);
 
+// As the design draws it, although one example run is on Codex.
 export const exampleAccounts: Account[] = [
   { name: "Claude", signedIn: true },
   { name: "GitHub", signedIn: true },
@@ -27,24 +27,6 @@ function implementing(): Step[] {
   ];
 }
 
-/** The invite tickets, with the given status for each of #13 to #17. */
-function inviteTickets(
-  statuses: [Status, Status, Status, Status, Status],
-): Run["tickets"] {
-  const titles = [
-    "Invite model and table",
-    "Send the invite email",
-    "Accept invite page",
-    "Invite list in settings",
-    "Resend and revoke",
-  ];
-  return titles.map((title, index) => ({
-    number: 13 + index,
-    title,
-    status: statuses[index],
-  }));
-}
-
 export const exampleRuns: Run[] = [
   {
     // The main run. One ticket asks for a permission.
@@ -54,13 +36,13 @@ export const exampleRuns: Run[] = [
     branch: "feat/user-invites",
     elapsedMinutes: 41,
     steps: implementing(),
-    tickets: inviteTickets([
-      "done",
-      "running",
-      "waiting",
-      "blocked",
-      "blocked",
-    ]),
+    tickets: [
+      { number: 13, title: "Invite model and table", status: "done" },
+      { number: 14, title: "Send the invite email", status: "running" },
+      { number: 15, title: "Accept invite page", status: "waiting" },
+      { number: 16, title: "Invite list in settings", status: "blocked" },
+      { number: 17, title: "Resend and revoke", status: "blocked" },
+    ],
   },
   {
     // Runs on Codex, so it never asks for a permission.
@@ -88,6 +70,8 @@ export const exampleRuns: Run[] = [
       { number: 31, title: "Plan comparison table", status: "done" },
       { number: 32, title: "Yearly and monthly prices", status: "waiting" },
       { number: 33, title: "Link from the home page", status: "blocked" },
+      // Unrelated to the failed ticket, so it keeps running.
+      { number: 34, title: "Questions and answers", status: "running" },
     ],
   },
   {

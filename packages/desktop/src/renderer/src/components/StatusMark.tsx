@@ -6,7 +6,5 @@ const colors = {
 
 /** The small square of a status. Put words next to it: color is not enough. */
 export function StatusMark({ status }: { status: keyof typeof colors }) {
-  return (
-    <span aria-hidden className={`size-[6px] shrink-0 ${colors[status]}`} />
-  );
+  return <span aria-hidden className={`size-1.5 shrink-0 ${colors[status]}`} />;
 }

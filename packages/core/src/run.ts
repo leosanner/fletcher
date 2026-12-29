@@ -29,17 +29,18 @@ export type Run = {
   tickets: Ticket[];
 };
 
+const stepsAndTickets = (run: Run) => [...run.steps, ...run.tickets];
+
 /** How many of the run's steps and tickets wait for the developer. */
 export function waitingCount(run: Run): number {
-  return [...run.steps, ...run.tickets].filter(
-    (item) => item.status === "waiting",
-  ).length;
+  return stepsAndTickets(run).filter((item) => item.status === "waiting")
+    .length;
 }
 
 /** What the run is doing as a whole. Waiting for the developer comes first. */
 export function runActivity(run: Run): "waiting" | "running" | "idle" {
   if (waitingCount(run) > 0) return "waiting";
-  const running = [...run.steps, ...run.tickets].some(
+  const running = stepsAndTickets(run).some(
     (item) => item.status === "running",
   );
   return running ? "running" : "idle";

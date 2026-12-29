@@ -11,7 +11,7 @@ import { create } from "zustand";
 type AppState = {
   accounts: Account[];
   runs: Run[];
-  projectOpen: boolean;
+  /** No run is selected until a project is open. */
   selectedRunId: string | null;
   sidebarCollapsed: boolean;
   openRepository: () => void;
@@ -22,13 +22,11 @@ type AppState = {
 export const useAppStore = create<AppState>()((set) => ({
   accounts: exampleAccounts,
   runs: exampleRuns,
-  projectOpen: false,
   selectedRunId: null,
   sidebarCollapsed: false,
   // Opens the example project: there are no real repositories yet.
   openRepository: () =>
     set((state) => ({
-      projectOpen: true,
       selectedRunId: state.selectedRunId ?? state.runs[0].id,
     })),
   selectRun: (id) => set({ selectedRunId: id }),

@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
 
 const variants = {
-  filled: "bg-border-strong px-[14px] py-[8px] text-text-on-fill",
+  filled: "bg-border-strong px-3.5 py-2 text-text-on-fill",
   outlined:
-    "border border-border-muted px-[14px] py-[8px] text-text-primary disabled:text-text-muted",
+    "border border-border-muted px-3.5 py-2 text-text-primary disabled:text-text-muted",
   text: "text-text-muted hover:text-text-primary",
 };
 

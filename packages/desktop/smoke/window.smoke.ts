@@ -1,7 +1,14 @@
 // The functions passed to `page.evaluate` run in the page.
 /// <reference lib="dom" />
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { test } from "./app";
+
+/** Opens the example project from the first screen. */
+const openRepository = (page: Page) =>
+  page
+    .getByRole("main")
+    .getByRole("button", { name: "Open repository" })
+    .click();
 
 test("the built app opens a window showing the first screen", async ({
   app,
@@ -43,10 +50,7 @@ test("the first screen shows the sign-in state as example data", async ({
 test("opening a repository lists the example runs and what they are doing", async ({
   page,
 }) => {
-  await page
-    .getByRole("main")
-    .getByRole("button", { name: "Open repository" })
-    .click();
+  await openRepository(page);
 
   const acme = page.getByRole("list", { name: "acme-store" });
   await expect(acme.getByRole("button")).toHaveText([
@@ -72,10 +76,7 @@ test("opening a repository lists the example runs and what they are doing", asyn
 });
 
 test("choosing a run in the sidebar switches to it", async ({ page }) => {
-  await page
-    .getByRole("main")
-    .getByRole("button", { name: "Open repository" })
-    .click();
+  await openRepository(page);
   await page.getByRole("button", { name: /Export to CSV/ }).click();
 
   const topBar = page.getByRole("banner");
@@ -86,10 +87,7 @@ test("choosing a run in the sidebar switches to it", async ({ page }) => {
 });
 
 test("the sidebar collapses and opens again", async ({ page }) => {
-  await page
-    .getByRole("main")
-    .getByRole("button", { name: "Open repository" })
-    .click();
+  await openRepository(page);
   const runs = page.getByRole("navigation", { name: "Runs" });
 
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
