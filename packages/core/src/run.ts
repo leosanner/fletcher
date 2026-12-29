@@ -55,6 +55,31 @@ export type Ticket = {
   work?: TicketWork;
 };
 
+/** A question the planning agent asks about the idea. */
+export type Question = {
+  /** Counted through all the rounds of a run. */
+  number: number;
+  title: string;
+  context: string;
+  recommendation: string;
+};
+
+/** The developer takes the recommendation, or writes their own answer. */
+export type Answer = { accepted: true } | { written: string };
+
+/** A round's questions, each with its answer once it has one. */
+export type Round = (Question & { answer?: Answer })[];
+
+/** The questions of a run, asked round by round until the idea is clear. */
+export type Interview = {
+  /** The model that asks. */
+  model: Model;
+  /** The rounds sent, the first one first. */
+  answered: Round[];
+  /** The round that waits to be sent, if one does. */
+  open: Round | null;
+};
+
 export type Run = {
   id: string;
   project: string;
@@ -68,6 +93,8 @@ export type Run = {
   };
   steps: Step[];
   tickets: Ticket[];
+  /** Absent for a run that has no questions to show. */
+  interview?: Interview;
 };
 
 /** A failed ticket is retried once. */

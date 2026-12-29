@@ -2,12 +2,18 @@
 // it, and the screens stay as they are.
 import {
   type Account,
+  type Answer,
+  answerQuestion,
   exampleAccounts,
+  exampleReply,
   exampleRuns,
+  type Model,
   type Recording,
   type RecordingName,
   type Run,
   type Step,
+  sendRound,
+  startRun,
 } from "@fletcher/core";
 import { create } from "zustand";
 import { recordings } from "./recordings";
@@ -19,6 +25,8 @@ export type Selection =
 /** Its id on the canvas. */
 export const selectionId = (selection: Selection) =>
   selection.kind === "step" ? selection.name : String(selection.number);
+
+const planningModel: Model = { provider: "Claude", name: "Opus" };
 
 /** These steps have much to read, so their details open expanded. */
 const opensExpanded: Step["name"][] = ["Questions", "PRD", "Document"];
@@ -39,10 +47,28 @@ type AppState = {
   select: (selection: Selection) => void;
   closeDetails: () => void;
   toggleDetailsExpanded: () => void;
+  /** The form for a new run takes the place of the run. */
+  newRunOpen: boolean;
+  openNewRun: () => void;
+  startRun: (project: string, idea: string) => void;
+  answer: (runId: string, number: number, answer?: Answer) => void;
+  sendRound: (runId: string) => void;
+  /** Set when an action has moved on, for the details' title to take focus. */
+  focusTitle: boolean;
+  titleFocused: () => void;
   openRepository: () => void;
   selectRun: (id: string) => void;
   toggleSidebar: () => void;
 };
+
+const change = (runs: Run[], id: string, to: (run: Run) => Run) =>
+  runs.map((run) => (run.id === id ? to(run) : run));
+
+/** What opening a step's details, from anywhere, shows. */
+const stepDetails = (name: Step["name"]) => ({
+  selection: { kind: "step", name } satisfies Selection,
+  detailsExpanded: opensExpanded.includes(name),
+});
 
 export const useAppStore = create<AppState>()((set) => ({
   accounts: exampleAccounts,
@@ -65,9 +91,8 @@ export const useAppStore = create<AppState>()((set) => ({
       // Selecting what is already open leaves it as it is.
       const open = state.selection;
       if (open && selectionId(open) === selectionId(selection)) return {};
-      const detailsExpanded =
-        selection.kind === "step" && opensExpanded.includes(selection.name);
-      return { selection, detailsExpanded };
+      if (selection.kind === "step") return stepDetails(selection.name);
+      return { selection, detailsExpanded: false };
     }),
   closeDetails: () => set({ selection: null, detailsExpanded: false }),
   toggleDetailsExpanded: () =>
@@ -76,14 +101,62 @@ export const useAppStore = create<AppState>()((set) => ({
   openRepository: () =>
     set((state) => ({
       selectedRunId: state.selectedRunId ?? state.runs[0].id,
+      newRunOpen: false,
     })),
   selectRun: (id) =>
     set((state) =>
       // What was open belongs to the run that is left.
       id === state.selectedRunId
-        ? {}
-        : { selectedRunId: id, selection: null, detailsExpanded: false },
+        ? { newRunOpen: false }
+        : {
+            selectedRunId: id,
+            newRunOpen: false,
+            selection: null,
+            detailsExpanded: false,
+          },
     ),
+  newRunOpen: false,
+  openNewRun: () =>
+    set({ newRunOpen: true, selection: null, detailsExpanded: false }),
+  // The invented agent answers at once: there is nothing to wait for.
+  startRun: (project, idea) =>
+    set((state) => {
+      const run = startRun({
+        id: `run-${state.runs.length + 1}`,
+        project,
+        idea,
+        model: planningModel,
+      });
+      if (!run) return {};
+      return {
+        runs: [...state.runs, exampleReply(run)],
+        selectedRunId: run.id,
+        newRunOpen: false,
+        focusTitle: true,
+        ...stepDetails("Questions"),
+      };
+    }),
+  answer: (runId, number, answer) =>
+    set((state) => ({
+      runs: change(state.runs, runId, (run) =>
+        answerQuestion(run, number, answer),
+      ),
+    })),
+  sendRound: (runId) =>
+    set((state) => {
+      const runs = change(state.runs, runId, (run) =>
+        exampleReply(sendRound(run)),
+      );
+      // Without a next round, the PRD is what there is to see.
+      const asked = runs.find((run) => run.id === runId)?.interview?.open;
+      return {
+        runs,
+        focusTitle: true,
+        ...(asked ? {} : stepDetails("PRD")),
+      };
+    }),
+  focusTitle: false,
+  titleFocused: () => set({ focusTitle: false }),
   toggleSidebar: () =>
     set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
 }));

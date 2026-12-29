@@ -3,7 +3,8 @@
 // recordings, so what they work on is not what the tickets describe. Nor can one
 // recording show all a ticket says happened: #21 replays the subagent, and not
 // the stopped turn.
-import type { Model, Run, Step } from "./run";
+import { askRound, finishQuestions } from "./interview";
+import type { Answer, Model, Question, Run, Step } from "./run";
 
 export type Account = { name: "Claude" | "GitHub" | "Codex" } & (
   | { signedIn: true }
@@ -21,6 +22,104 @@ export const exampleAccounts: Account[] = [
 const opus: Model = { provider: "Claude", name: "Opus" };
 const sonnet: Model = { provider: "Claude", name: "Sonnet" };
 const codex: Model = { provider: "Codex", name: "gpt-6.2-sol" };
+
+function ask(
+  number: number,
+  title: string,
+  context: string,
+  recommendation: string,
+): Question {
+  return { number, title, context, recommendation };
+}
+
+/** What the invented agent asks, round by round, whatever the idea is. */
+const exampleRounds: Question[][] = [
+  [
+    ask(
+      1,
+      "Who is this for?",
+      "It decides who sees the invite page.",
+      "Team admins on a paid plan.",
+    ),
+    ask(
+      2,
+      "How is an invite sent?",
+      "By email, or as a link to copy.",
+      "By email, with a link.",
+    ),
+    ask(
+      3,
+      "Which roles can be given?",
+      "The team already has members and admins.",
+      "Member or admin.",
+    ),
+    ask(
+      4,
+      "Can an invite be revoked?",
+      "One may go to the wrong address.",
+      "Yes, from the settings page.",
+    ),
+    ask(
+      5,
+      "What is out of scope?",
+      "Naming it keeps the tickets small.",
+      "Bulk invites from a file.",
+    ),
+  ],
+  [
+    ask(
+      6,
+      "Who can send an invite?",
+      "Any member, or only admins?",
+      "Only admins. It is easier to open up later than to take away.",
+    ),
+    ask(
+      7,
+      "How long does a link last?",
+      "A link that never expires is a risk if the email leaks.",
+      "7 days, and an admin can send a new one.",
+    ),
+    ask(
+      8,
+      "What if the person already has an account?",
+      "They could join at once or confirm first.",
+      "They confirm first, so nobody joins a team by accident.",
+    ),
+    ask(
+      9,
+      "Is there a limit on open invites?",
+      "Without one, a mistake could email hundreds of people.",
+      "Yes, 50 per team.",
+    ),
+  ],
+];
+
+/**
+ * What the invented agent does next in a run of its questions: the next round,
+ * or the PRD after the last one. Nothing while a round waits to be sent.
+ */
+export function exampleReply(run: Run): Run {
+  if (!run.interview || run.interview.open) return run;
+  const next = exampleRounds[run.interview.answered.length];
+  return next ? askRound(run, next) : finishQuestions(run, 12);
+}
+
+/** The questions of a run that is past them, one answered in own words. */
+function answeredQuestions(model: Model): Run["interview"] {
+  const own: Record<number, Answer> = {
+    7: { written: "3 days. Our customers are strict about this." },
+  };
+  return {
+    model,
+    open: null,
+    answered: exampleRounds.map((round) =>
+      round.map((question) => ({
+        ...question,
+        answer: own[question.number] ?? { accepted: true },
+      })),
+    ),
+  };
+}
 
 /** The steps of a run that has reached implementation. */
 function implementing(spec: number, answered: number, tickets: number): Step[] {
@@ -44,6 +143,7 @@ export const exampleRuns: Run[] = [
     elapsedMinutes: 41,
     orchestrator: { model: opus, verdict: "Accepted #13" },
     steps: implementing(12, 9, 5),
+    interview: answeredQuestions(opus),
     tickets: [
       {
         number: 13,

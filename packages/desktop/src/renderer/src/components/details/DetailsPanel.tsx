@@ -1,9 +1,10 @@
 import type { Run } from "@fletcher/core";
 import * as Tabs from "@radix-ui/react-tabs";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Selection, selectionId, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
+import { Questions } from "./Questions";
 import { NoSession, SessionView } from "./SessionView";
 import { TicketResult } from "./TicketResult";
 
@@ -57,6 +58,14 @@ function Details({
   const expanded = useAppStore((state) => state.detailsExpanded);
   const toggleExpanded = useAppStore((state) => state.toggleDetailsExpanded);
   const [tab, setTab] = useState("result");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusTitle = useAppStore((state) => state.focusTitle);
+  const titleFocused = useAppStore((state) => state.titleFocused);
+  useEffect(() => {
+    if (!focusTitle) return;
+    heading.current?.focus();
+    titleFocused();
+  }, [focusTitle, titleFocused]);
   const { above, title, model, result, session } = describe(run, selection);
 
   return (
@@ -90,7 +99,9 @@ function Details({
             Close
           </Button>
         </div>
-        <h2 className="text-heading">{title}</h2>
+        <h2 ref={heading} tabIndex={-1} className="w-fit text-heading">
+          {title}
+        </h2>
       </header>
       <Tabs.List className="flex shrink-0 gap-5 border-border-hairline border-b">
         <Tab value="result">Result</Tab>
@@ -117,11 +128,21 @@ const nothingYet = <p className="text-text-muted">Nothing here yet.</p>;
 function describe(run: Run, selection: Selection) {
   if (selection.kind === "step") {
     const step = run.steps.find((one) => one.name === selection.name);
+    const interview =
+      selection.name === "Questions" ? run.interview : undefined;
     return {
-      // The PRD goes by its spec, as the design draws it.
-      above: selection.name === "PRD" ? step?.summary : "Step",
+      // The PRD goes by its spec, and the questions by who asks them.
+      above: interview
+        ? modelName(interview.model)
+        : selection.name === "PRD"
+          ? step?.summary
+          : "Step",
       title: selection.name,
-      result: nothingYet,
+      result: interview ? (
+        <Questions runId={run.id} interview={interview} />
+      ) : (
+        nothingYet
+      ),
       session: <NoSession />,
     };
   }

@@ -9,7 +9,10 @@ export type StepNodeType = Node<{ step: Step; last: boolean }, "step">;
 /** What the line under a step's name says. */
 function describe({ status, summary }: Step) {
   if (status === "blocked") return "Not yet";
-  return [statusWords[status], summary].filter(Boolean).join(" · ");
+  // "Waiting for you" beside a summary is wider than the step.
+  const word =
+    status === "waiting" && summary ? "Waiting" : statusWords[status];
+  return [word, summary].filter(Boolean).join(" · ");
 }
 
 export function StepNode({ data: { step, last } }: NodeProps<StepNodeType>) {

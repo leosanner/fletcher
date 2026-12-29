@@ -10,6 +10,7 @@ export function Sidebar() {
   const collapsed = useAppStore((state) => state.sidebarCollapsed);
   const openRepository = useAppStore((state) => state.openRepository);
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
+  const openNewRun = useAppStore((state) => state.openNewRun);
 
   return (
     <aside
@@ -44,9 +45,8 @@ export function Sidebar() {
           >
             {projectOpen && <Projects />}
           </nav>
-          {/* Starting a run has no screen yet. */}
           {projectOpen && (
-            <Button variant="outlined" disabled>
+            <Button variant="outlined" onClick={openNewRun}>
               New run
             </Button>
           )}
@@ -82,7 +82,9 @@ function Projects() {
 }
 
 function RunLink({ run }: { run: Run }) {
-  const selected = useAppStore((state) => state.selectedRunId === run.id);
+  const selected = useAppStore(
+    (state) => !state.newRunOpen && state.selectedRunId === run.id,
+  );
   const selectRun = useAppStore((state) => state.selectRun);
   const activity = runActivity(run);
 

@@ -115,6 +115,7 @@ test("the keyboard reaches every action, with a visible focus", async ({
   ).toBeVisible();
   await tabTo(/^New pricing page/);
   await tabTo(/^Contact form/);
+  await tabTo(/^New run$/);
   await tabTo(/^Open repository$/);
 });
 

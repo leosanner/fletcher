@@ -1,4 +1,5 @@
 import { FirstOpen } from "./components/FirstOpen";
+import { NewRun } from "./components/NewRun";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { WorkArea } from "./components/WorkArea";
@@ -9,14 +10,20 @@ export function App() {
     state.runs.find((candidate) => candidate.id === state.selectedRunId),
   );
 
+  const newRunOpen = useAppStore((state) => state.newRunOpen);
+  // The run left behind the form.
+  const shown = newRunOpen ? undefined : run;
+
   return (
     <div className="flex h-screen">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        {run && <TopBar run={run} />}
+        {shown && <TopBar run={shown} />}
         <main className="flex min-h-0 flex-1 flex-col overflow-auto">
           {/* Each run starts from its own view of the canvas. */}
-          {run ? <WorkArea key={run.id} run={run} /> : <FirstOpen />}
+          {newRunOpen && <NewRun />}
+          {shown && <WorkArea key={shown.id} run={shown} />}
+          {!run && <FirstOpen />}
         </main>
       </div>
     </div>
