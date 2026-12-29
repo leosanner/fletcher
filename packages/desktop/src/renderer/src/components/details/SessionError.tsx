@@ -35,7 +35,7 @@ export function SessionError({
 }
 
 function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
-  const retry = useAppStore((state) => state.tryAgainWithModel);
+  const tryWith = useAppStore((state) => state.tryAgainWithModel);
   const [chosen, setChosen] = useState<Model>();
   const id = useId();
 
@@ -59,7 +59,7 @@ function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
       <Button
         variant="filled"
         disabled={!chosen}
-        onClick={() => chosen && retry(run.id, ticket.number, chosen)}
+        onClick={() => chosen && tryWith(run.id, ticket.number, chosen)}
       >
         Use this model and try again
       </Button>

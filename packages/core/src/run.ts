@@ -201,6 +201,9 @@ export type Run = {
   stopped?: boolean;
 };
 
+export const isSameModel = (one: Model, other: Model) =>
+  one.provider === other.provider && one.name === other.name;
+
 /** Whether its permission request waits to be answered. */
 export const isAsking = ({ permission }: Pick<Ticket, "permission">) =>
   permission !== undefined && !permission.chosen;

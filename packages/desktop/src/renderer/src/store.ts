@@ -148,6 +148,9 @@ function replayed(replayStarts: Record<string, number>, key: string) {
   return start === undefined ? undefined : Date.now() - start;
 }
 
+/** As far into its replay as the work on a ticket got. */
+const workedFor = (ticket: Ticket) => (ticket.work?.seconds ?? 0) * 1000;
+
 /**
  * Where the replay of a session that asks for a permission waits. One never
  * looked at got as far as the work on its ticket did.
@@ -156,7 +159,7 @@ export const heldAt = (
   replayHolds: Record<string, number>,
   key: string,
   ticket: Ticket,
-) => replayHolds[key] ?? (ticket.work?.seconds ?? 0) * 1000;
+) => replayHolds[key] ?? workedFor(ticket);
 
 /** Holds the replays of the sessions that have just asked for a permission. */
 function holdReplays(
@@ -170,9 +173,7 @@ function holdReplays(
       const was = ticketOf({ tickets: before }, ticket.number);
       if (was && isAsking(was)) continue;
       const key = replayKey(run.id, ticket);
-      holds[key] = heldAt({}, key, ticket);
-      const passed = replayed(replayStarts, key);
-      if (passed !== undefined) holds[key] = passed;
+      holds[key] = replayed(replayStarts, key) ?? workedFor(ticket);
     }
   }
   return holds;
@@ -192,7 +193,7 @@ function stopReplays(
     // Never looked at, it got as far as the work on it did.
     stops[key] = isAsking(ticket)
       ? heldAt(replayHolds, key, ticket)
-      : (replayed(replayStarts, key) ?? (ticket.work?.seconds ?? 0) * 1000);
+      : (replayed(replayStarts, key) ?? workedFor(ticket));
   }
   return stops;
 }

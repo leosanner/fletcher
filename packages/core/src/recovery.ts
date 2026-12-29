@@ -8,6 +8,7 @@ import {
 } from "./implementation";
 import {
   isAsking,
+  isSameModel,
   isUnderWay,
   type Model,
   maxAttempts,
@@ -133,8 +134,7 @@ export function tryAgainWithModel(run: Run, number: number, model: Model): Run {
   const found = deciding(run, number);
   if (found?.problem.kind !== "session-error") return run;
   // The one that failed would fail again.
-  const { provider, name } = found.ticket.model;
-  if (model.provider === provider && model.name === name) return run;
+  if (isSameModel(model, found.ticket.model)) return run;
   const chosen: Run = {
     ...run,
     buildSettings: run.buildSettings && {

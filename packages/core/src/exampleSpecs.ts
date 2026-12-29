@@ -3,7 +3,7 @@
 import type { Model, Prd, Run } from "./run";
 
 type Spec = {
-  /** The title and the recommendation of each, all of them accepted. */
+  /** The title, context and recommendation of each, all of them accepted. */
   rounds: [string, string, string][][];
   sections: Prd["sections"];
   atOnce: number;

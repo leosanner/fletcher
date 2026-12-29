@@ -1,4 +1,4 @@
-import type { Model } from "@fletcher/core";
+import { isSameModel, type Model } from "@fletcher/core";
 import type { ComponentProps } from "react";
 import { useAppStore } from "../store";
 import { modelName } from "./canvas/format";
@@ -22,7 +22,7 @@ export function ModelDropdown({
 }) {
   const models = useAppStore((state) => state.models);
   const offered = models.filter(
-    (model) => !without || modelName(model) !== modelName(without),
+    (model) => !without || !isSameModel(model, without),
   );
 
   return (
