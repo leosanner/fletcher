@@ -65,6 +65,7 @@ test("a run goes from New run to PR", async ({ page }) => {
   await expect(
     details.getByRole("article", { name: "technical.md" }),
   ).toContainText("A revoked or expired invite cannot be accepted.");
+  await expect(details.getByRole("table").getByRole("row")).toHaveCount(3);
   await files.getByRole("button", { name: /^README\.md/ }).click();
 
   await details.getByRole("button", { name: "Ask for changes" }).click();
@@ -78,7 +79,7 @@ test("a run goes from New run to PR", async ({ page }) => {
   await details.getByRole("button", { name: "Approve" }).click();
   await expect(step("Document")).toContainText("Done · 3 files");
   await expect(details.getByRole("heading", { level: 2 })).toHaveText(
-    "feat: add invites",
+    "feat: invites",
   );
   await expect(details).toContainText("#56");
   await expect(counter(page)).toBeHidden();
@@ -182,7 +183,7 @@ test("the docs are approved by keyboard and fit 1200 by 800", async ({
   await details.getByRole("button", { name: "Approve" }).focus();
   await page.keyboard.press("Enter");
   await expect(title).toBeFocused();
-  await expect(title).toHaveText("feat: add invites");
+  await expect(title).toHaveText("feat: invites");
 
   const github = details.getByRole("button", { name: "Open on GitHub" });
   await github.scrollIntoViewIfNeeded();

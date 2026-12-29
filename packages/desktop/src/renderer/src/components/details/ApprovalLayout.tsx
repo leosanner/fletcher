@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useAppStore } from "../../store";
 
 /** What is to be read, and beside it what to do about it. */
-export function ReviewLayout({
+export function ApprovalLayout({
   children,
   aside,
 }: {

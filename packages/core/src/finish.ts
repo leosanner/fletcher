@@ -56,6 +56,12 @@ export function openPr(
   return withStep({ ...run, pr }, "PR", { summary: checked(pr) });
 }
 
+/** The pull request has been open for this much longer. */
+export function passOpenTime(run: Run, seconds: number): Run {
+  const { pr } = run;
+  return pr ? { ...run, pr: { ...pr, seconds: pr.seconds + seconds } } : run;
+}
+
 /** A check passes. The step goes on: only merging ends the run. */
 export function passCheck(run: Run, name: string): Run {
   const { pr } = run;
@@ -70,10 +76,13 @@ export function passCheck(run: Run, name: string): Run {
   return withStep({ ...run, pr: passed }, "PR", { summary: checked(passed) });
 }
 
-/** The issues merging closes: the spec, and the tickets that were done. */
+/**
+ * The issues merging closes: the tickets that were done, and the spec unless
+ * none was.
+ */
 export function closedIssues(run: Run, spec: number): number[] {
   const done = run.tickets
     .filter((ticket) => ticket.status === "done")
     .map((ticket) => ticket.number);
-  return [spec, ...done].sort((a, b) => a - b);
+  return done.length > 0 ? [spec, ...done].sort((a, b) => a - b) : [];
 }

@@ -7,7 +7,7 @@ import {
   passCheck,
   writeDocs,
 } from "./finish";
-import { finishIfDone } from "./implementation";
+import { finishImplementationIfDone } from "./implementation";
 import { type Run, type Status, stepNames, waitingCount } from "./run";
 
 const opus = { provider: "Claude", name: "Opus" } as const;
@@ -49,19 +49,19 @@ const files = [
 ] as const;
 
 const documented = () =>
-  writeDocs(finishIfDone(built("done", "done")), [...files]);
+  writeDocs(finishImplementationIfDone(built("done", "done")), [...files]);
 
 test("the docs are written once no ticket is left to do", () => {
-  const run = finishIfDone(built("done", "done"));
+  const run = finishImplementationIfDone(built("done", "done"));
   expect(step(run, "Implementation")?.status).toBe("done");
   expect(step(run, "Document")?.status).toBe("running");
   expect(run.orchestrator.verdict).toBe("Accepted all 2");
   const running = built("done", "running");
-  expect(finishIfDone(running)).toBe(running);
+  expect(finishImplementationIfDone(running)).toBe(running);
   // With one skipped, not all were accepted.
-  expect(finishIfDone(built("done", "skipped")).orchestrator.verdict).toBe(
-    "Accepted #13",
-  );
+  expect(
+    finishImplementationIfDone(built("done", "skipped")).orchestrator.verdict,
+  ).toBe("Accepted #13");
 });
 
 test("the written docs wait for the developer", () => {
@@ -125,6 +125,11 @@ test("the pull request's checks finish one at a time, and it stays open", () => 
 });
 
 test("the pull request closes the spec and the tickets that were done", () => {
-  const run = finishIfDone(built("done", "skipped", "done"));
+  const run = finishImplementationIfDone(built("done", "skipped", "done"));
   expect(closedIssues(run, 12)).toEqual([12, 13, 15]);
+});
+
+test("with every ticket skipped, the pull request closes nothing", () => {
+  const run = finishImplementationIfDone(built("skipped", "skipped"));
+  expect(closedIssues(run, 12)).toEqual([]);
 });

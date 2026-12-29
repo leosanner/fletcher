@@ -1,9 +1,9 @@
 import { type Prd, type Run, stepStatus } from "@fletcher/core";
 import { modelName } from "../canvas/format";
+import { ApprovalDecision } from "./ApprovalDecision";
+import { ApprovalLayout } from "./ApprovalLayout";
 import { type Fact, FactList } from "./facts";
 import { OpenOnGitHub } from "./OpenOnGitHub";
-import { ReviewDecision } from "./ReviewDecision";
-import { ReviewLayout } from "./ReviewLayout";
 
 /** The PRD in full, and beside it its approval while it waits. */
 export function PrdResult({ run, prd }: { run: Run; prd: Prd }) {
@@ -15,11 +15,11 @@ export function PrdResult({ run, prd }: { run: Run; prd: Prd }) {
   ];
 
   return (
-    <ReviewLayout
+    <ApprovalLayout
       aside={
         <>
           {waiting && (
-            <ReviewDecision
+            <ApprovalDecision
               runId={run.id}
               step="PRD"
               question="Approve the PRD?"
@@ -51,6 +51,6 @@ export function PrdResult({ run, prd }: { run: Run; prd: Prd }) {
           </section>
         ))}
       </div>
-    </ReviewLayout>
+    </ApprovalLayout>
   );
 }

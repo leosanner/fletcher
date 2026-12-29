@@ -5,7 +5,7 @@
 // the stopped turn.
 import { proposeTickets } from "./approvals";
 import { exampleDocFiles } from "./exampleDocs";
-import { openPr, passCheck, writeDocs } from "./finish";
+import { openPr, passCheck, passOpenTime, writeDocs } from "./finish";
 import { acceptTicket, askPermission, passTime } from "./implementation";
 import { askRound, finishQuestions } from "./questions";
 import { rejectTicket, retryRejected } from "./recovery";
@@ -298,6 +298,19 @@ const exampleChecks = ["Lint", "Typecheck", "Tests", "Smoke test"];
 /** How long each check of an invented pull request takes after the one before. */
 const checkSeconds = 5;
 
+/**
+ * The title of an example run names what it adds; that of a new run is the
+ * developer's own words.
+ */
+function examplePrTitle({ id, title }: Run) {
+  // An abbreviation, such as "API", keeps its capitals.
+  const words = /^\p{Lu}{2}/u.test(title)
+    ? title
+    : title.charAt(0).toLowerCase() + title.slice(1);
+  const example = exampleRuns.some((run) => run.id === id);
+  return `feat: ${example ? "add " : ""}${words}`;
+}
+
 /** The pull request of a run that has its docs, the next number after its own. */
 function examplePr(run: Run): Run {
   const numbers = run.tickets.map((ticket) => ticket.number);
@@ -306,10 +319,9 @@ function examplePr(run: Run): Run {
   const commits = run.tickets
     .filter((ticket) => ticket.status === "done")
     .reduce((sum, ticket) => sum + (ticket.work?.commits ?? 0), 0);
-  const [first, ...rest] = run.title;
   return openPr(run, {
     number: Math.max(spec, ...numbers) + 1,
-    title: `feat: add ${first.toLowerCase()}${rest.join("")}`,
+    title: examplePrTitle(run),
     spec,
     into: "main",
     // One more, for the docs.
@@ -322,15 +334,16 @@ function examplePr(run: Run): Run {
 function exampleCheck(run: Run): Run {
   const waiting = run.pr?.checks.find((check) => !check.passed);
   if (!run.pr || !waiting) return run;
+  const later = passOpenTime(run, 1);
   const seconds = run.pr.seconds + 1;
-  const later = { ...run, pr: { ...run.pr, seconds } };
   return seconds % checkSeconds === 0 ? passCheck(later, waiting.name) : later;
 }
 
 /**
  * One second of the invented implementation: a rejected attempt is retried, the
  * work goes on, a ticket may ask for a permission, and the orchestrator judges
- * what has ended. After it, one second of the pull request's checks.
+ * what has ended, with the docs following the last ticket. Later, one second of
+ * the pull request's checks.
  */
 export function exampleMoment(run: Run): Run {
   if (stepStatus(run, "PR") === "running") return exampleCheck(run);

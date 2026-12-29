@@ -33,7 +33,7 @@ export function PrResult({ run, pr }: { run: Run; pr: PullRequest }) {
             { label: "Commits", value: pr.commits },
             {
               label: "Closes",
-              value: numberRanges(closedIssues(run, pr.spec)),
+              value: numberRanges(closedIssues(run, pr.spec)) || "Nothing",
             },
           ]}
         />

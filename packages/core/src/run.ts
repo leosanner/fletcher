@@ -162,7 +162,7 @@ export type PullRequest = {
   into: string;
   commits: number;
   checks: { name: string; passed: boolean }[];
-  /** How long it has been open, as far as anyone has counted. */
+  /** How long it has been open. */
   seconds: number;
 };
 

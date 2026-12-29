@@ -1,8 +1,8 @@
 import { type Docs, type Run, stepStatus } from "@fletcher/core";
 import { useState } from "react";
+import { ApprovalDecision } from "./ApprovalDecision";
+import { ApprovalLayout } from "./ApprovalLayout";
 import { Markdown } from "./Markdown";
-import { ReviewDecision } from "./ReviewDecision";
-import { ReviewLayout } from "./ReviewLayout";
 
 /** The docs, a file at a time, and beside them their approval while it waits. */
 export function DocsResult({ run, docs }: { run: Run; docs: Docs }) {
@@ -11,11 +11,11 @@ export function DocsResult({ run, docs }: { run: Run; docs: Docs }) {
   const waiting = stepStatus(run, "Document") === "waiting";
 
   return (
-    <ReviewLayout
+    <ApprovalLayout
       aside={
         <>
           {waiting && (
-            <ReviewDecision
+            <ApprovalDecision
               runId={run.id}
               step="Document"
               question="Keep these docs?"
@@ -54,6 +54,6 @@ export function DocsResult({ run, docs }: { run: Run; docs: Docs }) {
           <Markdown>{open.text}</Markdown>
         </article>
       )}
-    </ReviewLayout>
+    </ApprovalLayout>
   );
 }

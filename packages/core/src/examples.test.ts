@@ -7,7 +7,7 @@ import {
 } from "./approvals";
 import { exampleMoment, exampleReply, exampleRuns } from "./examples";
 import { approveDocs, askForDocChanges } from "./finish";
-import { answerPermission } from "./implementation";
+import { answerPermission, finishImplementationIfDone } from "./implementation";
 import { answerText, askRound, sendRound, startRun } from "./questions";
 import { type Model, type Run, waitingItems } from "./run";
 
@@ -234,7 +234,7 @@ test("the example agent opens the pull request, and its checks pass", () => {
   let run = exampleReply(approveDocs(atDocs()));
   expect(run.pr).toMatchObject({
     number: 56,
-    title: "feat: add let admins invite people by email",
+    title: "feat: let admins invite people by email",
     spec: 50,
     into: "main",
   });
@@ -254,4 +254,27 @@ test("an example run without a PRD finishes with docs of its own tickets", () =>
   const open = exampleReply(approveDocs(written));
   // Its spec is #20, its tickets #21 to #23.
   expect(open.pr).toMatchObject({ number: 24, spec: 20 });
+});
+
+test("an example pull request names what its run adds", () => {
+  const main = exampleRuns.find((run) => run.id === "user-invites");
+  if (!main) throw new Error("It is not there");
+  let run = after(exampleReply(answerPermission(main, 15, "allowed")), 150);
+  run = exampleReply(approveDocs(run));
+  expect(run.pr?.title).toBe("feat: add user invites");
+});
+
+test("the docs of a run with skipped tickets say only what was built", () => {
+  const map = building();
+  const run = exampleReply(
+    finishImplementationIfDone({
+      ...map,
+      tickets: map.tickets.map((ticket, index) => ({
+        ...ticket,
+        status: index === 0 ? "done" : "skipped",
+      })),
+    }),
+  );
+  expect(run.docs?.files[0].text).toContain("## Invite model and table");
+  expect(run.docs?.files[0].text).not.toContain("## Accept invite page");
 });

@@ -1,18 +1,18 @@
 import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
-import { changeNoteKey, type Reviewed, useAppStore } from "../../store";
+import { type ApprovableStep, changeNoteKey, useAppStore } from "../../store";
 import { Button } from "../Button";
 import { WaitingTitle } from "./WaitingTitle";
 
 /** Approve what a step made, or ask for changes to it. */
-export function ReviewDecision({
+export function ApprovalDecision({
   runId,
   step,
   question,
   next,
 }: {
   runId: string;
-  step: Reviewed;
+  step: ApprovableStep;
   question: string;
   /** What approving leads to, as a sentence. */
   next: string;

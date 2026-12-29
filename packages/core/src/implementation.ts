@@ -84,11 +84,11 @@ export function acceptTicket(
     ...judged,
     orchestrator: { ...run.orchestrator, verdict: `Accepted #${number}` },
   });
-  return finishIfDone(next);
+  return finishImplementationIfDone(next);
 }
 
 /** The implementation is done when no ticket is left to do; the docs follow. */
-export function finishIfDone(run: Run): Run {
+export function finishImplementationIfDone(run: Run): Run {
   const left = run.tickets.some(
     (one) => one.status !== "done" && one.status !== "skipped",
   );

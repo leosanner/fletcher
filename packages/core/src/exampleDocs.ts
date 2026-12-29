@@ -44,6 +44,13 @@ const inviteDocs = (): DocFile[] => [
     "- Only admins create, resend and revoke invites.",
     "- A revoked or expired invite cannot be accepted.",
     "- A failed email is shown, and can be sent again.",
+    "",
+    "## Limits",
+    "",
+    "| What | Limit |",
+    "| --- | --- |",
+    "| Open invites for a team | 50 |",
+    "| Days a link lasts | 3 |",
   ]),
   file("CHANGELOG.md", [
     "# Changelog",
@@ -55,7 +62,7 @@ const inviteDocs = (): DocFile[] => [
   ]),
 ];
 
-/** Docs of what a run built, for one with no PRD to go by. */
+/** Docs of what a run built, when its PRD does not say what that was. */
 function ticketDocs({ title, tickets }: Run): DocFile[] {
   const built = tickets.filter((ticket) => ticket.status === "done");
   return [
@@ -82,7 +89,10 @@ const changesHeading = "## Changes you asked for";
 
 /** The docs to write: the first time, or again with what was asked for. */
 export function exampleDocFiles(run: Run): DocFile[] {
-  if (!run.docs) return run.prd ? inviteDocs() : ticketDocs(run);
+  if (!run.docs) {
+    const all = run.tickets.every((ticket) => ticket.status === "done");
+    return run.prd && all ? inviteDocs() : ticketDocs(run);
+  }
   const asked = run.docs.changesAsked.map(
     // A list item is one line.
     (note) => `- ${note.replace(/\s+/g, " ")}`,

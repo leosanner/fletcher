@@ -1,7 +1,7 @@
 // What happens to a ticket that does not come through: it is rejected, stopped
 // or skipped, or the whole run is stopped.
 import {
-  finishIfDone,
+  finishImplementationIfDone,
   newWork,
   startReady,
   withTicket,
@@ -183,7 +183,7 @@ export function skippedWith(run: Run, number: number): number[] {
 export function skipTicket(run: Run, number: number): Run {
   if (!deciding(run, number)) return run;
   const skipped = [number, ...skippedWith(run, number)];
-  return finishIfDone(
+  return finishImplementationIfDone(
     startReady({
       ...run,
       tickets: run.tickets.map((ticket) =>
