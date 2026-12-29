@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
 import { StatusMark } from "../StatusMark";
+import { twoColumns } from "./ApprovalLayout";
 
 /** The round that waits to be sent, and beside it the rounds sent before. */
 export function Questions({
@@ -22,7 +23,7 @@ export function Questions({
       className={
         // Sent rounds step aside for the one to answer, the latest on top.
         expanded && open && answered.length > 0
-          ? "grid grid-cols-[minmax(0,620px)_minmax(200px,1fr)] items-start gap-12"
+          ? twoColumns
           : "flex max-w-155 flex-col gap-8"
       }
     >
