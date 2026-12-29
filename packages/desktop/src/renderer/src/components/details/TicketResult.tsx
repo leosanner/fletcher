@@ -1,4 +1,5 @@
 import {
+  isAsking,
   maxAttempts,
   type Run,
   type Ticket,
@@ -8,9 +9,9 @@ import {
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
 import { duration, modelName } from "../canvas/format";
-import { ApprovalTitle } from "./ApprovalTitle";
 import { type Fact, FactList, tokensFact } from "./facts";
 import { permissionSentence } from "./permission";
+import { WaitingTitle } from "./WaitingTitle";
 
 function subagentsFact({ count, notReported }: Subagents): Fact {
   return {
@@ -57,7 +58,7 @@ function reasons(work: TicketWork | undefined) {
 
 export function TicketResult({ run, ticket }: { run: Run; ticket: Ticket }) {
   const why = reasons(ticket.work);
-  const waits = ticket.permission !== undefined && !ticket.permission.chosen;
+  const waits = isAsking(ticket);
 
   return (
     <>
@@ -81,7 +82,7 @@ function PermissionAsked({ run, ticket }: { run: Run; ticket: Ticket }) {
 
   return (
     <section aria-label="Permission request" className="flex flex-col gap-3">
-      <ApprovalTitle>Permission request</ApprovalTitle>
+      <WaitingTitle>Permission request</WaitingTitle>
       <p>{permissionSentence(model, permission)}</p>
       <p className="break-all font-mono text-mono text-text-muted">
         {permission.where}

@@ -83,11 +83,16 @@ type AppState = {
   movingRuns: string[];
   /** A second passes for the moving runs. */
   tick: () => void;
+  /** How often something was jumped to: each time, it is brought into view. */
+  jumps: number;
   /** Opens something that waits for the developer. */
   jumpTo: (item: Selection) => void;
-  /** Set when an action has moved on, for the details' title to take focus. */
-  focusTitle: boolean;
-  titleFocused: () => void;
+  /**
+   * Set when an action has moved on, for the details to show the result and
+   * its title to take focus.
+   */
+  showResult: boolean;
+  resultShown: () => void;
   openRepository: () => void;
   selectRun: (id: string) => void;
   toggleSidebar: () => void;
@@ -170,7 +175,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         selectedRunId: run.id,
         newRunOpen: false,
         idea: "",
-        focusTitle: true,
+        showResult: true,
         ...stepDetails("Questions"),
       };
     }),
@@ -189,7 +194,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       const nextRound = runs.find((run) => run.id === runId)?.questions?.open;
       return {
         runs,
-        focusTitle: true,
+        showResult: true,
         ...(nextRound ? {} : stepDetails("PRD")),
       };
     }),
@@ -198,7 +203,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       runs: updateRun(state.runs, runId, (run) =>
         exampleReply(approvePrd(run)),
       ),
-      focusTitle: true,
+      showResult: true,
       // The map is what there is to see next.
       ...stepDetails("Tickets"),
     })),
@@ -213,7 +218,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         exampleReply(askForChanges(run, state.changeNotes[runId] ?? "")),
       ),
       changeNotes: { ...state.changeNotes, [runId]: undefined },
-      focusTitle: true,
+      showResult: true,
     })),
   chooseBuildSettings: (runId, change) =>
     set((state) => ({
@@ -227,7 +232,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         exampleReply(approveTicketMap(run)),
       ),
       movingRuns: withMoving(state.movingRuns, runId),
-      focusTitle: true,
+      showResult: true,
     })),
   answerPermission: (runId, number, chosen) =>
     set((state) => ({
@@ -236,7 +241,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       ),
       movingRuns: withMoving(state.movingRuns, runId),
       // The buttons go, so the focus needs somewhere to be.
-      focusTitle: true,
+      showResult: true,
     })),
   movingRuns: [],
   tick: () =>
@@ -248,12 +253,13 @@ export const useAppStore = create<AppState>()((set, get) => ({
         ? { runs }
         : {};
     }),
+  jumps: 0,
   jumpTo: (item) => {
     get().select(item);
-    set({ focusTitle: true });
+    set((state) => ({ showResult: true, jumps: state.jumps + 1 }));
   },
-  focusTitle: false,
-  titleFocused: () => set({ focusTitle: false }),
+  showResult: false,
+  resultShown: () => set({ showResult: false }),
   toggleSidebar: () =>
     set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
 }));

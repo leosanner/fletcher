@@ -2,7 +2,7 @@ import {
   layoutTicketMap,
   openBlockers,
   type Run,
-  startsFirst,
+  readyTickets,
   stepStatus,
   ticketRows,
 } from "@fletcher/core";
@@ -74,7 +74,7 @@ export function canvasParts(run: Run): {
     }),
   );
   const proposed = isProposed(run);
-  const first = proposed ? startsFirst(run) : [];
+  const first = proposed ? readyTickets(run) : [];
   const orchestratorNode: OrchestratorNodeType = {
     ...fixed,
     id: "orchestrator",

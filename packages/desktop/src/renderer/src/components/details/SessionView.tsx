@@ -1,4 +1,5 @@
 import {
+  isAsking,
   type PermissionRequest,
   type Recording,
   type Run,
@@ -21,10 +22,10 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
   );
   if (!ticket.work || !recording) return <NoSession />;
   const { permission, model } = ticket;
-  // Only a session still going on is replayed. A recording stands for what was
-  // said up to a permission request, so after one there is nothing to replay.
+  // Only a session still going on is replayed, asking or not. The recording
+  // holds no request of its own, so that one stays below what has arrived.
   const replayKey =
-    ticket.status === "running" && !permission
+    ticket.status === "running" || isAsking(ticket)
       ? `${run.id}/${ticket.number}`
       : null;
   const tokens = tokensFact(ticket.work.tokens);
@@ -87,7 +88,7 @@ function Session({
 }: {
   replayKey: string | null;
   recording: Recording;
-  /** What came after the recording. */
+  /** What stays below the recording. */
   children: ReactNode;
 }) {
   const elapsed = useReplay(replayKey, recording);

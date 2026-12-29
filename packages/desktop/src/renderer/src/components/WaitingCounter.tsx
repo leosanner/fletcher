@@ -1,10 +1,15 @@
-import { type Run, type WaitingItem, waitingItems } from "@fletcher/core";
+import {
+  type Run,
+  type Step,
+  type WaitingItem,
+  waitingItems,
+} from "@fletcher/core";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { type ComponentProps, useRef } from "react";
+import { useRef, useState } from "react";
 import { useAppStore } from "../store";
 import { StatusMark } from "./StatusMark";
 
-const approvals: Partial<Record<string, string>> = {
+const approvals: Partial<Record<Step["name"], string>> = {
   Questions: "Answer the questions",
   PRD: "Approve the PRD",
   Tickets: "Approve the ticket map",
@@ -23,20 +28,33 @@ function describe(item: WaitingItem) {
  */
 export function WaitingCounter({ run }: { run: Run }) {
   const jumpTo = useAppStore((state) => state.jumpTo);
+  const [open, setOpen] = useState(false);
   const chose = useRef(false);
   const items = waitingItems(run);
   if (items.length === 0) return null;
-  const label = `${items.length} waiting for you`;
-
-  if (items.length === 1) {
-    return <Counter label={label} onClick={() => jumpTo(items[0])} />;
-  }
+  const several = items.length > 1;
 
   return (
     // Modal, it would hold the focus that the details are about to take.
-    <Menu.Root modal={false}>
+    // The button is the same one for one item, so that it keeps the focus.
+    <Menu.Root
+      modal={false}
+      open={open && several}
+      onOpenChange={(next) => {
+        if (next && !several) jumpTo(items[0]);
+        else setOpen(next);
+      }}
+    >
       <Menu.Trigger asChild>
-        <Counter label={label} />
+        <button
+          type="button"
+          // With one item there is no list to announce.
+          aria-haspopup={several ? "menu" : undefined}
+          className="ml-3 flex shrink-0 items-center gap-2 text-label"
+        >
+          <StatusMark status="waiting" />
+          {items.length} waiting for you
+        </button>
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content
@@ -64,21 +82,5 @@ export function WaitingCounter({ run }: { run: Run }) {
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
-  );
-}
-
-function Counter({
-  label,
-  ...props
-}: ComponentProps<"button"> & { label: string }) {
-  return (
-    <button
-      type="button"
-      className="ml-3 flex shrink-0 items-center gap-2 text-label"
-      {...props}
-    >
-      <StatusMark status="waiting" />
-      {label}
-    </button>
   );
 }

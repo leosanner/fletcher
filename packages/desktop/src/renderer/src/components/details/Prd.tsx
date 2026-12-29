@@ -4,9 +4,9 @@ import { flushSync } from "react-dom";
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
-import { ApprovalTitle } from "./ApprovalTitle";
 import { type Fact, FactList } from "./facts";
 import { nothingOnGitHub } from "./github";
+import { WaitingTitle } from "./WaitingTitle";
 
 /** The PRD in full, and beside it its approval while it waits. */
 export function PrdResult({ run, prd }: { run: Run; prd: Prd }) {
@@ -84,7 +84,7 @@ function Approval({ runId, provider }: { runId: string; provider: string }) {
 
   return (
     <section className="flex flex-col gap-3.5">
-      <ApprovalTitle>Approve the PRD?</ApprovalTitle>
+      <WaitingTitle>Approve the PRD?</WaitingTitle>
       <p className="text-text-muted">
         Next, {provider} splits it into tickets.
       </p>

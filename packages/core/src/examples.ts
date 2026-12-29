@@ -210,33 +210,28 @@ function exampleTickets(spec: number) {
   ] satisfies Parameters<typeof proposeTickets>[1];
 }
 
-/** How long the invented agent works on a ticket, in seconds. */
-const workSeconds = 30;
-
-/**
- * Gives each running ticket what the invented agent needs for it: a session to
- * show, of its model's provider, and a time to end at.
- */
+/** Gives each running ticket a session to show, of its model's provider. */
 function withSessions(run: Run): Run {
   const session = (ticket: Ticket) =>
     ticket.model.provider === "Codex" ? "codex/fix-bug" : "claude/fix-bug";
   return {
     ...run,
-    tickets: run.tickets.map((ticket) => {
-      const { work } = ticket;
-      if (ticket.status !== "running" || !work) return ticket;
-      if (work.recording && work.endsAfter !== undefined) return ticket;
-      return {
-        ...ticket,
-        work: {
-          ...work,
-          recording: work.recording ?? session(ticket),
-          endsAfter: work.endsAfter ?? work.seconds + workSeconds,
-        },
-      };
-    }),
+    tickets: run.tickets.map((ticket) =>
+      ticket.status === "running" && ticket.work && !ticket.work.recording
+        ? {
+            ...ticket,
+            work: { ...ticket.work, recording: session(ticket) },
+          }
+        : ticket,
+    ),
   };
 }
+
+/**
+ * The invented agent ends its work each time this many seconds of it have
+ * passed: a new ticket after them, one under way before then.
+ */
+const workSeconds = 30;
 
 /**
  * What two of the tickets of an invented spec ask, by their place in it, and
@@ -272,7 +267,8 @@ function exampleWork(run: Run, ticket: Ticket): Run {
   ) {
     return askPermission(run, number, asks);
   }
-  if (work.endsAfter === undefined || work.seconds < work.endsAfter) return run;
+  // One that has only just started has nothing to show.
+  if (work.seconds === 0 || work.seconds % workSeconds !== 0) return run;
   return acceptTicket(run, number, {
     commits: work.commits + 2,
     tokens: 30_000 + work.seconds * 40,

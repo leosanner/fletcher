@@ -3,7 +3,7 @@ import {
   exampleModels,
   mostAtOnce,
   type Run,
-  startsFirst,
+  readyTickets,
   stepStatus,
 } from "@fletcher/core";
 import { useId, useState } from "react";
@@ -11,9 +11,9 @@ import { useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
 import { Dropdown, type DropdownChoice } from "../Dropdown";
-import { ApprovalTitle } from "./ApprovalTitle";
 import { FactList } from "./facts";
 import { nothingOnGitHub } from "./github";
+import { WaitingTitle } from "./WaitingTitle";
 
 const atOnceChoices = [1, 2, 3, 4, 5];
 const atOnceName = (atOnce: number) => `${atOnce} at most`;
@@ -26,7 +26,7 @@ const list = (numbers: number[]) => {
 
 /** What approving the map would start, in sentences. */
 function startOf(run: Run, settings: BuildSettings) {
-  const first = startsFirst(run);
+  const first = readyTickets(run);
   const goes = `${list(first)} ${first.length === 1 ? "goes" : "go"} first.`;
   if (first.length === run.tickets.length) return goes;
   const later = run.tickets.filter((ticket) => !first.includes(ticket.number));
@@ -66,7 +66,7 @@ export function TicketMapResult({
   return (
     <>
       <section className="flex flex-col gap-3">
-        <ApprovalTitle>Start with this map?</ApprovalTitle>
+        <WaitingTitle>Start with this map?</WaitingTitle>
         <p className="text-text-muted">{startOf(run, settings)}</p>
         <Button variant="filled" onClick={() => approve(run.id)}>
           Approve and start

@@ -5,8 +5,8 @@ import {
   askForChanges,
   chooseBuildSettings,
   proposeTickets,
-  startsFirst,
 } from "./approvals";
+import { readyTickets } from "./implementation";
 import { type Model, type Run, stepNames, waitingCount } from "./run";
 
 const opus: Model = { provider: "Claude", name: "Opus" };
@@ -89,8 +89,8 @@ test("a ticket map waits for approval with nothing started", () => {
 
 test("the unblocked tickets start first, as many as may run at once", () => {
   const run = proposed(ticket(3), ticket(1), ticket(2), ticket(4, 1));
-  expect(startsFirst(run)).toEqual([1, 2, 3]);
-  expect(startsFirst(chooseBuildSettings(run, { atOnce: 1 }))).toEqual([1]);
+  expect(readyTickets(run)).toEqual([1, 2, 3]);
+  expect(readyTickets(chooseBuildSettings(run, { atOnce: 1 }))).toEqual([1]);
 });
 
 test("the models chosen go to the orchestrator and every ticket", () => {

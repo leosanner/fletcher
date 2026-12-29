@@ -61,15 +61,15 @@ function Details({
   const toggleExpanded = useAppStore((state) => state.toggleDetailsExpanded);
   const [tab, setTab] = useState("result");
   const heading = useRef<HTMLHeadingElement>(null);
-  const focusTitle = useAppStore((state) => state.focusTitle);
-  const titleFocused = useAppStore((state) => state.titleFocused);
+  const showResult = useAppStore((state) => state.showResult);
+  const resultShown = useAppStore((state) => state.resultShown);
   useEffect(() => {
-    if (!focusTitle) return;
+    if (!showResult) return;
     // What an action leads to is on the result.
     setTab("result");
     heading.current?.focus();
-    titleFocused();
-  }, [focusTitle, titleFocused]);
+    resultShown();
+  }, [showResult, resultShown]);
   const { above, title, model, result, session } = describe(run, selection);
 
   return (

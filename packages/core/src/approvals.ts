@@ -1,6 +1,6 @@
 // The approvals before implementation: of the PRD, and of the ticket map with
 // the models that build it.
-import { readyTickets, startReady } from "./implementation";
+import { startReady } from "./implementation";
 import type { BuildSettings, Model, Run, Ticket } from "./run";
 import { stepStatus, withStep } from "./steps";
 
@@ -69,9 +69,6 @@ export function chooseBuildSettings(
     })),
   };
 }
-
-/** The tickets that start as soon as the map is approved. */
-export const startsFirst = (run: Run): number[] => readyTickets(run);
 
 export function approveTicketMap(run: Run): Run {
   if (stepStatus(run, "Tickets") !== "waiting") return run;

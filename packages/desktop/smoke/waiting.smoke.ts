@@ -143,7 +143,8 @@ test("the counter leads to the one ticket that waits", async ({ page }) => {
 test("a request is found and answered by keyboard", async ({ page }) => {
   const { details } = await start(page);
   await page.clock.runFor(untilAsked);
-  // The list moves its focus on a timer.
+  // The list moves its focus on a timer. Nothing is running, so time changes
+  // nothing else.
   await page.clock.resume();
   const focused = page.locator(":focus");
   const title = details.getByRole("heading", { level: 2 });
@@ -194,4 +195,31 @@ test("a permission request fits a window of 1200 by 800", async ({
   await expect(page.getByRole("article", { name: /^#15 / })).toBeInViewport({
     ratio: 1,
   });
+});
+
+test("the counter keeps the focus as more comes to wait", async ({ page }) => {
+  await start(page);
+  // The first request is in, and the second is not.
+  await page.clock.runFor(37_000);
+  await counterOf(page).focus();
+  await expect(counterOf(page)).toHaveText("1 waiting for you");
+  await page.clock.runFor(4000);
+  await expect(counterOf(page)).toHaveText("2 waiting for you");
+  await expect(counterOf(page)).toBeFocused();
+});
+
+test("jumping brings an already open ticket back into view", async ({
+  page,
+}) => {
+  const { canvas, details } = await openRun(page);
+  const ticket = canvas.getByRole("article", { name: /^#15 / });
+  await counterOf(page).click();
+  await expect(details).toContainText("Permission request");
+  await canvas.focus();
+  for (let press = 0; press < 15; press++) {
+    await page.keyboard.press("ArrowRight");
+  }
+  await expect(ticket).not.toBeInViewport();
+  await counterOf(page).click();
+  await expect(ticket).toBeInViewport({ ratio: 1 });
 });

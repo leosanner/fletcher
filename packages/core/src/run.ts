@@ -51,8 +51,6 @@ export type TicketWork = {
   verdict?: "Accepted" | "Rejected";
   /** Of the session on it. */
   recording?: RecordingName;
-  /** When the invented agent ends its work, in seconds of it. */
-  endsAfter?: number;
 };
 
 export type Ticket = {
@@ -144,6 +142,10 @@ export type Run = {
   buildSettings?: BuildSettings;
 };
 
+/** Whether its permission request waits to be answered. */
+export const isAsking = ({ permission }: Pick<Ticket, "permission">) =>
+  permission !== undefined && !permission.chosen;
+
 /** A failed ticket is retried once. */
 export const maxAttempts = 2;
 
@@ -181,11 +183,11 @@ export function waitingItems(run: Run): WaitingItem[] {
     .filter((ticket) => ticket.status === "waiting")
     .sort((a, b) => a.number - b.number)
     .map(
-      ({ number, title, permission }): WaitingItem => ({
+      (ticket): WaitingItem => ({
         kind: "ticket",
-        number,
-        title,
-        permission: permission !== undefined && !permission.chosen,
+        number: ticket.number,
+        title: ticket.title,
+        permission: isAsking(ticket),
       }),
     );
   return [...steps, ...tickets];
