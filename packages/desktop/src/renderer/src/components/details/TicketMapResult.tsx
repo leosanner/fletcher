@@ -5,13 +5,13 @@ import {
   readyTickets,
   stepStatus,
 } from "@fletcher/core";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useAppStore } from "../../store";
 import { Button } from "../Button";
 import { modelName } from "../canvas/format";
 import { Dropdown, type DropdownChoice } from "../Dropdown";
 import { FactList } from "./facts";
-import { nothingOnGitHub } from "./github";
+import { OpenOnGitHub } from "./OpenOnGitHub";
 import { listNumbers } from "./tickets";
 import { WaitingTitle } from "./WaitingTitle";
 
@@ -133,34 +133,26 @@ function Choice({ label, ...dropdown }: DropdownChoice & { label: string }) {
 }
 
 function ChangeOrder() {
-  const [notice, setNotice] = useState("");
-
   return (
     <section className="flex flex-col gap-2 border-border-hairline border-t pt-5">
       <h3 className="text-label">Change the order</h3>
       <p className="text-text-muted">
         Edit which tickets block each other on GitHub, then reload.
       </p>
-      <div className="flex gap-2">
-        <Button
-          variant="outlined"
-          className="flex-1"
-          onClick={() => setNotice(nothingOnGitHub)}
-        >
-          Open on GitHub
-        </Button>
-        {/* The invented map has nowhere to have changed. */}
-        <Button
-          variant="outlined"
-          className="flex-1"
-          onClick={() => setNotice("Reloaded: the order is the same.")}
-        >
-          Reload map
-        </Button>
-      </div>
-      <p role="status" className="text-text-muted empty:hidden">
-        {notice}
-      </p>
+      <OpenOnGitHub
+        variant="outlined"
+        className="flex-1"
+        // The invented map has nowhere to have changed.
+        beside={(say) => (
+          <Button
+            variant="outlined"
+            className="flex-1"
+            onClick={() => say("Reloaded: the order is the same.")}
+          >
+            Reload map
+          </Button>
+        )}
+      />
     </section>
   );
 }
