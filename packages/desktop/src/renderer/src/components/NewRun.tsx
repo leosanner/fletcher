@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useAppStore } from "../store";
 import { Button } from "./Button";
 import { Dropdown } from "./Dropdown";
+import { ExampleDataMark } from "./ExampleDataMark";
 
 /** The project and the idea a new run starts from. */
 export function NewRun() {
@@ -38,6 +39,10 @@ export function NewRun() {
       >
         What do you want to build?
       </h1>
+      {/* The projects to choose from are invented. */}
+      <div className="-mt-3 flex">
+        <ExampleDataMark />
+      </div>
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-project`} className="text-label">
           Project

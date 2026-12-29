@@ -39,6 +39,7 @@ test("a run cannot start with an empty idea", async ({ page }) => {
 
   const start = page.getByRole("button", { name: "Start with questions" });
   await expect(start).toBeDisabled();
+  await expect(page.getByRole("main")).toContainText("Example data");
   await page.getByRole("textbox", { name: "Your idea" }).fill("  \n ");
   await expect(start).toBeDisabled();
   await page.getByRole("textbox", { name: "Your idea" }).fill(idea);
