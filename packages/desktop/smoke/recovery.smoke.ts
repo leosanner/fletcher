@@ -157,11 +157,20 @@ test("a session error is retried with another model", async ({ page }) => {
   );
   await expect(details).toContainText("did no work");
 
-  await details.getByRole("combobox", { name: "Implementer model" }).click();
+  // The model that failed is neither chosen nor offered.
+  const picker = details.getByRole("combobox", { name: "Implementer model" });
+  const retry = details.getByRole("button", {
+    name: "Use this model and try again",
+  });
+  await expect(picker).toHaveText("Choose a model");
+  await expect(retry).toBeDisabled();
+  await picker.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Claude · Opus",
+    "Codex · gpt-6.2-sol",
+  ]);
   await page.getByRole("option", { name: "Claude · Opus" }).click();
-  await details
-    .getByRole("button", { name: "Use this model and try again" })
-    .click();
+  await retry.click();
   await expect(ticket(41)).toContainText("Running");
   await expect(ticket(41)).toContainText("Claude · Opus");
   await expect(ticket(42)).toContainText("Claude · Opus");

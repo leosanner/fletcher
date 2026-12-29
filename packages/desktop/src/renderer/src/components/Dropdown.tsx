@@ -15,11 +15,14 @@ export function Dropdown({
   options,
   className,
   itemClassName,
+  placeholder,
 }: DropdownChoice & {
   id: string;
   /** Of the closed dropdown: its size and type. */
   className: string;
   itemClassName: string;
+  /** What it says while nothing is chosen. */
+  placeholder?: string;
 }) {
   return (
     <Select.Root value={value} onValueChange={onChange}>
@@ -27,7 +30,7 @@ export function Dropdown({
         id={id}
         className={`flex cursor-pointer items-center justify-between gap-2 bg-bg-raised pr-2.5 text-left ${className}`}
       >
-        <Select.Value />
+        <Select.Value placeholder={placeholder} />
         <Select.Icon asChild>
           <img src={arrow} alt="" width={10} height={10} />
         </Select.Icon>

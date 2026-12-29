@@ -184,6 +184,8 @@ test("another model takes over after a session error", () => {
   };
   // A session error is not tried again with the same words.
   expect(tryAgain(errored, 2, "")).toBe(errored);
+  // Nor with the model that failed.
+  expect(retryWithModel(errored, 2, sonnet)).toBe(errored);
   const retried = retryWithModel(errored, 2, opus);
   expect(retried.tickets[1]).toMatchObject({
     status: "running",

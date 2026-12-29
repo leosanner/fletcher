@@ -37,9 +37,14 @@ export function SessionError({
 
 function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
   const retry = useAppStore((state) => state.retryWithModel);
-  const [name, setName] = useState(modelName(ticket.model));
+  const [name, setName] = useState("");
   const id = useId();
-  const models = useAppStore((state) => state.models);
+  const failed = modelName(ticket.model);
+  // The one that failed would fail again.
+  const models = useAppStore((state) => state.models).filter(
+    (model) => modelName(model) !== failed,
+  );
+  const chosen = models.find((model) => modelName(model) === name);
 
   return (
     <>
@@ -50,6 +55,7 @@ function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
         <Dropdown
           id={id}
           value={name}
+          placeholder="Choose a model"
           onChange={setName}
           options={models.map((model) => ({
             value: modelName(model),
@@ -61,10 +67,8 @@ function ModelChoice({ run, ticket }: { run: Run; ticket: Ticket }) {
       </div>
       <Button
         variant="filled"
-        onClick={() => {
-          const model = models.find((one) => modelName(one) === name);
-          if (model) retry(run.id, ticket.number, model);
-        }}
+        disabled={!chosen}
+        onClick={() => chosen && retry(run.id, ticket.number, chosen)}
       >
         Use this model and try again
       </Button>
