@@ -45,10 +45,14 @@ export function nextArrival(recording: Recording, elapsed: number) {
   return recording.lines.find((one) => one.at > elapsed)?.at;
 }
 
-/** What a session shows once `elapsed` milliseconds of it have passed. */
+/**
+ * What a session shows once `elapsed` milliseconds of it have passed. `stopped`
+ * says the developer ended it there.
+ */
 export function sessionAt(
   recording: Recording,
   elapsed = Number.POSITIVE_INFINITY,
+  stopped = false,
 ): SessionEntry[] {
   const entries = new Entries();
   const reader =
@@ -61,5 +65,6 @@ export function sessionAt(
       reader.interrupt?.();
     } else if (host?.type === "stream_error") entries.fail(host.message ?? "");
   }
+  if (stopped) entries.interrupt();
   return entries.all();
 }

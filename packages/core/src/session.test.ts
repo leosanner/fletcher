@@ -204,3 +204,19 @@ test("a stopped Codex command stays stopped, whatever arrives later", () => {
   );
   expect(sessionAt(session)).toMatchObject([{ state: "stopped" }]);
 });
+
+test("a session stopped by the developer shows what was under way as stopped", () => {
+  const source = recording("codex/fix-bug");
+  const running = source.lines.find((_, index) =>
+    sessionAt(source, source.lines[index].at).some(
+      (entry) => "state" in entry && entry.state === "running",
+    ),
+  );
+  const stopped = sessionAt(source, running?.at, true);
+  expect(
+    stopped.some((entry) => "state" in entry && entry.state === "stopped"),
+  ).toBe(true);
+  expect(
+    stopped.filter((entry) => "state" in entry && entry.state === "running"),
+  ).toEqual([]);
+});

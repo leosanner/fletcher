@@ -59,18 +59,21 @@ function Details({
 }) {
   const expanded = useAppStore((state) => state.detailsExpanded);
   const toggleExpanded = useAppStore((state) => state.toggleDetailsExpanded);
-  const [tab, setTab] = useState("result");
+  const { above, title, model, result, session, firstTab } = describe(
+    run,
+    selection,
+  );
+  const [tab, setTab] = useState(firstTab);
   const heading = useRef<HTMLHeadingElement>(null);
   const showResult = useAppStore((state) => state.showResult);
   const resultShown = useAppStore((state) => state.resultShown);
   useEffect(() => {
     if (!showResult) return;
     // What an action leads to is on the result.
-    setTab("result");
+    setTab(firstTab);
     heading.current?.focus();
     resultShown();
-  }, [showResult, resultShown]);
-  const { above, title, model, result, session } = describe(run, selection);
+  }, [showResult, resultShown, firstTab]);
 
   return (
     <Tabs.Root
@@ -86,7 +89,9 @@ function Details({
           <span className="mr-auto flex gap-5">
             <span>{above}</span>
             {/* A session says whose it is. */}
-            {tab === "session" && model && <span>{model}</span>}
+            {(tab === "session" || model?.always) && model && (
+              <span>{model.name}</span>
+            )}
           </span>
           <Button
             variant="text"
@@ -132,10 +137,18 @@ const nothingYet = <p className="text-text-muted">Nothing here yet.</p>;
 function describe(run: Run, selection: Selection) {
   if (selection.kind === "step") return describeStep(run, selection.name);
   const ticket = run.tickets.find((one) => one.number === selection.number);
+  // What went wrong with a session is on its tab.
+  const error = ticket?.problem?.kind === "session-error";
   return {
+    firstTab: error ? "session" : "result",
     above: `#${selection.number}`,
     title: ticket?.title,
-    model: ticket && modelName(ticket.model),
+    model: ticket && {
+      // A model that was not found is not named.
+      name: error ? ticket.model.provider : modelName(ticket.model),
+      // A decision is about the model too.
+      always: ticket.problem !== undefined,
+    },
     result: ticket ? <TicketResult run={run} ticket={ticket} /> : nothingYet,
     session: ticket ? <SessionView run={run} ticket={ticket} /> : <NoSession />,
   };
@@ -143,6 +156,7 @@ function describe(run: Run, selection: Selection) {
 
 function describeStep(run: Run, name: Step["name"]) {
   const step = {
+    firstTab: "result",
     above: "Step",
     title: name as string,
     model: undefined,

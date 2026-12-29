@@ -11,7 +11,7 @@ import {
 import { withStep } from "./steps";
 
 /** The run with one of its tickets changed. */
-const withTicket = (
+export const withTicket = (
   run: Run,
   number: number,
   change: (ticket: Ticket) => Ticket,
@@ -24,13 +24,17 @@ const withTicket = (
 
 /** Whether a session on it is under way, which takes one of the places. */
 const takesPlace = (ticket: Ticket) =>
-  ticket.status === "running" || isAsking(ticket);
+  ticket.status === "running" ||
+  // Rejected, it is about to be retried.
+  (ticket.status === "failed" && !ticket.problem) ||
+  isAsking(ticket);
 
 /**
  * The tickets that can start now: every blocker done, lowest number first, and
  * no more than there are places free.
  */
 export function readyTickets(run: Run): number[] {
+  if (run.stopped) return [];
   const atOnce = run.buildSettings?.atOnce ?? Number.POSITIVE_INFINITY;
   return run.tickets
     .filter(
@@ -42,7 +46,7 @@ export function readyTickets(run: Run): number[] {
     .slice(0, Math.max(0, atOnce - run.tickets.filter(takesPlace).length));
 }
 
-const newWork: TicketWork = {
+export const newWork: TicketWork = {
   seconds: 0,
   attempt: 1,
   commits: 0,
@@ -56,7 +60,8 @@ export function startReady(run: Run): Run {
       withTicket(next, number, (ticket) => ({
         ...ticket,
         status: "running",
-        work: newWork,
+        // One that waits to be retried has its next attempt ready.
+        work: ticket.work ?? newWork,
       })),
     run,
   );
@@ -80,10 +85,14 @@ export function acceptTicket(
     ...judged,
     orchestrator: { ...run.orchestrator, verdict: `Accepted #${number}` },
   });
-  return next.tickets.every((one) => one.status === "done")
-    ? withStep(next, "Implementation", { status: "done" })
-    : next;
+  return finishIfDone(next);
 }
+
+/** The implementation is done when no ticket is left to do. */
+export const finishIfDone = (run: Run): Run =>
+  run.tickets.every((one) => one.status === "done" || one.status === "skipped")
+    ? withStep(run, "Implementation", { status: "done" })
+    : run;
 
 /** The work on the running tickets goes on. */
 export function passTime(run: Run, seconds: number): Run {

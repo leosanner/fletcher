@@ -70,7 +70,11 @@ export function canvasParts(run: Run): {
       height: steps.height,
       ariaRole: "group",
       ariaLabel: `Step ${step.name}`,
-      data: { step, last: index === run.steps.length - 1 },
+      data: {
+        step,
+        last: index === run.steps.length - 1,
+        stopped: run.stopped === true,
+      },
     }),
   );
   const proposed = isProposed(run);

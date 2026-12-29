@@ -1,4 +1,9 @@
-import type { Status } from "@fletcher/core";
+import {
+  maxAttempts,
+  type Status,
+  type Ticket,
+  timesWord,
+} from "@fletcher/core";
 
 /** The word for each status. A color or an icon never goes without it. */
 export const statusWords: Record<Status, string> = {
@@ -9,3 +14,11 @@ export const statusWords: Record<Status, string> = {
   blocked: "Blocked",
   skipped: "Skipped",
 };
+
+/** The word for a ticket's status, which says why it is not worked on. */
+export function ticketWord({ status, problem, work }: Ticket) {
+  if (!problem) return statusWords[status];
+  if (problem.kind === "stopped") return "Stopped";
+  if (problem.kind === "session-error") return "Session error";
+  return `Failed ${timesWord(work?.rejections?.length ?? maxAttempts)}`;
+}

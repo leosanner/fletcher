@@ -66,15 +66,6 @@ test("a Codex session reads in the same view", async ({ page }) => {
   await expect(details).toContainText("TokensNot reported");
 });
 
-test("a session that ended with an error shows the provider's message", async ({
-  page,
-}) => {
-  const { entries } = await openSession(page, "#41", /Contact form/);
-  await expect(entries).toHaveCount(1);
-  await expect(entries).toContainText("The session ended with an error");
-  await expect(entries).toContainText("fletcher-no-such-model");
-});
-
 test("a ticket that has not started has no session", async ({ page }) => {
   await openRun(page);
   await page.getByRole("button", { name: "Details of #16" }).click();

@@ -51,7 +51,25 @@ export type TicketWork = {
   verdict?: "Accepted" | "Rejected";
   /** Of the session on it. */
   recording?: RecordingName;
+  /** Why each rejected attempt was, the first first. */
+  rejections?: string[];
+  /** What the developer wrote for the attempt under way. */
+  note?: string;
 };
+
+/** Why a ticket is not being worked on, until the developer decides. */
+export type Problem =
+  | { kind: "rejected" }
+  | { kind: "stopped" }
+  | {
+      kind: "session-error";
+      /** What went wrong, in plain words. */
+      explanation: string;
+      /** The provider's own message. */
+      message: string;
+      /** What the session had done until then. */
+      before: string;
+    };
 
 export type Ticket = {
   number: number;
@@ -65,6 +83,8 @@ export type Ticket = {
   work?: TicketWork;
   /** The latest its session has asked. */
   permission?: PermissionRequest;
+  /** It waits with one, or the run was stopped on it. */
+  problem?: Problem;
 };
 
 /** An agent asks before an action, and waits for the developer. */
@@ -140,6 +160,8 @@ export type Run = {
   prd?: Prd;
   /** Absent until there is a ticket map. */
   buildSettings?: BuildSettings;
+  /** The developer ended it: nothing more happens in it. */
+  stopped?: boolean;
 };
 
 /** Whether its permission request waits to be answered. */
@@ -172,6 +194,7 @@ export type WaitingItem =
       title: string;
       /** It waits for its permission request to be answered. */
       permission: boolean;
+      problem?: Problem["kind"];
     };
 
 /** All of the run that waits for the developer: steps, then tickets by number. */
@@ -188,6 +211,7 @@ export function waitingItems(run: Run): WaitingItem[] {
         number: ticket.number,
         title: ticket.title,
         permission: isAsking(ticket),
+        ...(ticket.problem ? { problem: ticket.problem.kind } : {}),
       }),
     );
   return [...steps, ...tickets];

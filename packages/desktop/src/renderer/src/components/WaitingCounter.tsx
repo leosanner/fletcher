@@ -15,10 +15,20 @@ const approvals: Partial<Record<Step["name"], string>> = {
   Tickets: "Approve the ticket map",
 };
 
+const problemWords = {
+  rejected: "Failed twice",
+  stopped: "Stopped",
+  "session-error": "Session error",
+};
+
 /** What the list says of one thing that waits. */
 function describe(item: WaitingItem) {
   if (item.kind === "step") return approvals[item.name] ?? item.name;
-  const why = item.permission ? " · Permission request" : "";
+  const why = item.permission
+    ? " · Permission request"
+    : item.problem
+      ? ` · ${problemWords[item.problem]}`
+      : "";
   return `#${item.number} ${item.title}${why}`;
 }
 

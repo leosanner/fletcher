@@ -19,9 +19,14 @@ import {
   type Recording,
   type RecordingName,
   type Run,
+  retryWithModel,
   type Step,
   sendRound,
+  skipTicket,
   startRun,
+  stopRun,
+  stopTicket,
+  tryAgain,
 } from "@fletcher/core";
 import { create } from "zustand";
 import { recordings } from "./recordings";
@@ -46,6 +51,16 @@ type AppState = {
   /** When each replayed session was first looked at, by run and ticket. */
   replayStarts: Record<string, number>;
   startReplay: (key: string) => void;
+  /** How far the replay of a session had come when it was stopped. */
+  replayStops: Record<string, number>;
+  stopTicket: (runId: string, number: number) => void;
+  stopRun: (runId: string) => void;
+  /** What is being written for each ticket's next attempt. */
+  retryNotes: Record<string, string | undefined>;
+  setRetryNote: (runId: string, number: number, note: string) => void;
+  tryAgain: (runId: string, number: number) => void;
+  retryWithModel: (runId: string, number: number, model: Model) => void;
+  skipTicket: (runId: string, number: number) => void;
   /** No run is selected until a project is open. */
   selectedRunId: string | null;
   sidebarCollapsed: boolean;
@@ -98,6 +113,50 @@ type AppState = {
   toggleSidebar: () => void;
 };
 
+/** Names one ticket of one run. */
+export const ticketKey = (runId: string, number: number) =>
+  `${runId}/${number}`;
+
+/** Notes where the replays of these tickets' sessions stop. */
+function stopReplays(
+  { replayStarts, replayStops }: AppState,
+  runId: string,
+  numbers: number[],
+) {
+  const stops = { ...replayStops };
+  for (const number of numbers) {
+    const key = ticketKey(runId, number);
+    const start = replayStarts[key];
+    if (start !== undefined) stops[key] = Date.now() - start;
+  }
+  return stops;
+}
+
+/**
+ * What an action on a ticket leaves behind: the run goes on, the focus moves to
+ * the result, and with a new session the old replay is forgotten.
+ */
+function acted(
+  state: AppState,
+  runId: string,
+  to: (run: Run) => Run,
+  newSessionFor?: number,
+) {
+  const replayStarts = { ...state.replayStarts };
+  const replayStops = { ...state.replayStops };
+  if (newSessionFor !== undefined) {
+    delete replayStarts[ticketKey(runId, newSessionFor)];
+    delete replayStops[ticketKey(runId, newSessionFor)];
+  }
+  return {
+    runs: updateRun(state.runs, runId, (run) => exampleReply(to(run))),
+    movingRuns: withMoving(state.movingRuns, runId),
+    showResult: true,
+    replayStarts,
+    replayStops,
+  };
+}
+
 const withMoving = (movingRuns: string[], id: string) =>
   movingRuns.includes(id) ? movingRuns : [...movingRuns, id];
 
@@ -122,6 +181,46 @@ export const useAppStore = create<AppState>()((set, get) => ({
         ? {}
         : { replayStarts: { ...state.replayStarts, [key]: Date.now() } },
     ),
+  replayStops: {},
+  stopTicket: (runId, number) =>
+    set((state) => ({
+      ...acted(state, runId, (run) => stopTicket(run, number)),
+      replayStops: stopReplays(state, runId, [number]),
+    })),
+  stopRun: (runId) =>
+    set((state) => {
+      const run = state.runs.find((one) => one.id === runId);
+      const running = run?.tickets.filter((one) => one.status !== "done") ?? [];
+      return {
+        runs: updateRun(state.runs, runId, stopRun),
+        replayStops: stopReplays(
+          state,
+          runId,
+          running.map((one) => one.number),
+        ),
+        showResult: true,
+      };
+    }),
+  retryNotes: {},
+  setRetryNote: (runId, number, note) =>
+    set((state) => ({
+      retryNotes: { ...state.retryNotes, [ticketKey(runId, number)]: note },
+    })),
+  tryAgain: (runId, number) =>
+    set((state) => {
+      const key = ticketKey(runId, number);
+      const note = state.retryNotes[key] ?? "";
+      return {
+        ...acted(state, runId, (run) => tryAgain(run, number, note), number),
+        retryNotes: { ...state.retryNotes, [key]: undefined },
+      };
+    }),
+  retryWithModel: (runId, number, model) =>
+    set((state) =>
+      acted(state, runId, (run) => retryWithModel(run, number, model), number),
+    ),
+  skipTicket: (runId, number) =>
+    set((state) => acted(state, runId, (run) => skipTicket(run, number))),
   selectedRunId: null,
   sidebarCollapsed: false,
   selection: null,

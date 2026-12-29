@@ -4,18 +4,23 @@ import { StatusIcon } from "../StatusIcon";
 import { statusWords } from "../status";
 import { SelectButton } from "./SelectButton";
 
-export type StepNodeType = Node<{ step: Step; last: boolean }, "step">;
+export type StepNodeType = Node<
+  { step: Step; last: boolean; stopped: boolean },
+  "step"
+>;
 
 /** What the line under a step's name says. */
-function describe({ status, summary }: Step) {
+function describe({ status, summary }: Step, stopped: boolean) {
   if (status === "blocked") return "Not yet";
   // "Waiting for you" beside a summary is wider than the step.
-  const word =
-    status === "waiting" && summary ? "Waiting" : statusWords[status];
+  let word = status === "waiting" && summary ? "Waiting" : statusWords[status];
+  if (status === "failed" && stopped) word = "Stopped";
   return [word, summary].filter(Boolean).join(" · ");
 }
 
-export function StepNode({ data: { step, last } }: NodeProps<StepNodeType>) {
+export function StepNode({
+  data: { step, last, stopped },
+}: NodeProps<StepNodeType>) {
   const muted = step.status === "blocked" || step.status === "skipped";
 
   return (
@@ -35,7 +40,7 @@ export function StepNode({ data: { step, last } }: NodeProps<StepNodeType>) {
             {step.name}
           </span>
           <span className="font-mono text-mono-small text-text-muted">
-            {describe(step)}
+            {describe(step, stopped)}
           </span>
         </div>
       </div>

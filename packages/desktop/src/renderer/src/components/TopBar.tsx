@@ -10,6 +10,9 @@ export function TopBar({ run }: { run: Run }) {
         {run.branch}
       </span>
       <ExampleDataMark />
+      {run.stopped && (
+        <span className="font-mono text-mono-small">Run stopped</span>
+      )}
       <span className="ml-auto font-mono text-mono-small text-text-muted">
         {run.elapsedMinutes}m
       </span>

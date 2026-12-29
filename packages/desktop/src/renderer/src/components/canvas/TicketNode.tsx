@@ -1,7 +1,7 @@
 import type { Ticket } from "@fletcher/core";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { StatusIcon } from "../StatusIcon";
-import { statusWords } from "../status";
+import { ticketWord } from "../status";
 import { duration, modelName } from "./format";
 import { SelectButton, useIsSelected } from "./SelectButton";
 
@@ -15,6 +15,7 @@ export function TicketNode({
 }: NodeProps<TicketNodeType>) {
   const waiting = ticket.status === "waiting";
   const blocked = ticket.status === "blocked";
+  const skipped = ticket.status === "skipped";
   const item = { kind: "ticket" as const, number: ticket.number };
   const selected = useIsSelected(item);
 
@@ -22,7 +23,7 @@ export function TicketNode({
     <div
       className={`flex size-full flex-col gap-2 border px-3.5 pt-3 pb-3.5 ${
         waiting ? "border-status-waiting" : "border-border-hairline"
-      } ${waiting || selected ? "bg-bg-raised" : "bg-bg-base"}`}
+      } ${skipped ? "border-dashed" : ""} ${waiting || selected ? "bg-bg-raised" : "bg-bg-base"}`}
     >
       {/* React Flow draws a link only between handles. Nothing is connected by hand. */}
       <Handle
@@ -34,7 +35,7 @@ export function TicketNode({
       <div className="flex items-center gap-1.75 whitespace-nowrap font-mono text-mono-small text-text-muted">
         <StatusIcon status={ticket.status} />
         <span className={`mr-auto ${waiting ? "text-status-waiting" : ""}`}>
-          {startsFirst ? "Starts first" : statusWords[ticket.status]}
+          {startsFirst ? "Starts first" : ticketWord(ticket)}
         </span>
         {blocked && !startsFirst && openBlockers.length > 0 && (
           <span className="truncate">
@@ -47,7 +48,9 @@ export function TicketNode({
       </div>
       <span
         title={ticket.title}
-        className={`truncate text-title ${blocked ? "text-text-muted" : ""}`}
+        className={`truncate text-title ${
+          blocked || skipped ? "text-text-muted" : ""
+        } ${skipped ? "line-through" : ""}`}
       >
         {ticket.title}
       </span>

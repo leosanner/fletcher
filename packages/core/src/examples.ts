@@ -6,6 +6,7 @@
 import { proposeTickets } from "./approvals";
 import { acceptTicket, askPermission, passTime } from "./implementation";
 import { askRound, finishQuestions } from "./questions";
+import { rejectTicket, retryRejected } from "./recovery";
 import type { Answer, Model, Prd, Question, Run, Step, Ticket } from "./run";
 import { stepStatus, withStep } from "./steps";
 
@@ -253,6 +254,12 @@ const exampleRequests: Record<
   },
 };
 
+/**
+ * The ticket of an invented spec, by its place in it, whose first attempt the
+ * invented orchestrator rejects.
+ */
+const rejectedOnce = 5;
+
 /** What the invented agent does with a running ticket at this second of work. */
 function exampleWork(run: Run, ticket: Ticket): Run {
   const { number, model, permission, work } = ticket;
@@ -269,19 +276,29 @@ function exampleWork(run: Run, ticket: Ticket): Run {
   }
   // One that has only just started has nothing to show.
   if (work.seconds === 0 || work.seconds % workSeconds !== 0) return run;
-  return acceptTicket(run, number, {
+  const result = {
     commits: work.commits + 2,
     tokens: 30_000 + work.seconds * 40,
-  });
+  };
+  if (run.prd && number - run.prd.spec === rejectedOnce && !work.rejections) {
+    return rejectTicket(
+      run,
+      number,
+      "An invite that was revoked can still be sent again.",
+      result,
+    );
+  }
+  return acceptTicket(run, number, result);
 }
 
 /**
- * One second of the invented implementation: the work goes on, a ticket may ask
- * for a permission, and the orchestrator judges what has ended.
+ * One second of the invented implementation: a rejected attempt is retried, the
+ * work goes on, a ticket may ask for a permission, and the orchestrator judges
+ * what has ended.
  */
 export function exampleMoment(run: Run): Run {
   if (stepStatus(run, "Implementation") !== "running") return run;
-  const later = passTime(run, 1);
+  const later = passTime(retryRejected(run), 1);
   if (later === run) return run;
   return withSessions(
     later.tickets.reduce((next, { number }) => {
@@ -534,7 +551,12 @@ export const exampleRuns: Run[] = [
           commits: 4,
           tokens: 91877,
           verdict: "Rejected",
+          rejections: [
+            "No test covers a plan that has no yearly price.",
+            "The yearly price is shown without saying it is billed once a year.",
+          ],
         },
+        problem: { kind: "rejected" },
       },
       {
         number: 33,
@@ -590,6 +612,15 @@ export const exampleRuns: Run[] = [
             notReported:
               "The session ended with an error, and no usage came with it.",
           },
+        },
+        // The message is the one in the recording.
+        problem: {
+          kind: "session-error",
+          explanation:
+            "Claude could not find the model chosen for implementers.",
+          message:
+            "There's an issue with the selected model (fletcher-no-such-model). It may not exist or you may not have access to it.",
+          before: "The session started, but the agent did no work.",
         },
       },
       {

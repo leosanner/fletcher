@@ -13,21 +13,16 @@ import { modelName } from "../canvas/format";
 import { Dropdown, type DropdownChoice } from "../Dropdown";
 import { FactList } from "./facts";
 import { nothingOnGitHub } from "./github";
+import { listNumbers } from "./tickets";
 import { WaitingTitle } from "./WaitingTitle";
 
 const atOnceChoices = [1, 2, 3, 4, 5];
 const atOnceName = (atOnce: number) => `${atOnce} at most`;
 
-const list = (numbers: number[]) => {
-  const names = numbers.map((number) => `#${number}`);
-  const last = names.pop();
-  return names.length > 0 ? `${names.join(", ")} and ${last}` : last;
-};
-
 /** What approving the map would start, in sentences. */
 function startOf(run: Run, settings: BuildSettings) {
   const first = readyTickets(run);
-  const goes = `${list(first)} ${first.length === 1 ? "goes" : "go"} first.`;
+  const goes = `${listNumbers(first)} ${first.length === 1 ? "goes" : "go"} first.`;
   if (first.length === run.tickets.length) return goes;
   const later = run.tickets.filter((ticket) => !first.includes(ticket.number));
   const together = Math.min(settings.atOnce, mostAtOnce(later));

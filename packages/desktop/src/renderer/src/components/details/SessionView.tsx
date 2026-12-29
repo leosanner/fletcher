@@ -7,11 +7,13 @@ import {
   type Ticket,
 } from "@fletcher/core";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { useAppStore } from "../../store";
+import { ticketKey, useAppStore } from "../../store";
+import { Button } from "../Button";
 import { StatusMark } from "../StatusMark";
 import { FactValue, tokensFact } from "./facts";
 import { permissionSentence } from "./permission";
 import { SessionEntries } from "./SessionEntries";
+import { SessionError } from "./SessionError";
 import { useReplay } from "./useReplay";
 
 /** The Session tab of a ticket, with what it has used so far below. */
@@ -20,19 +22,43 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
   const recording = useAppStore((state) =>
     name ? state.recordings.get(name) : undefined,
   );
-  if (!ticket.work || !recording) return <NoSession />;
-  const { permission, model } = ticket;
+  const stop = useAppStore((state) => state.stopTicket);
+  const key = ticketKey(run.id, ticket.number);
+  const stoppedAt = useAppStore((state) => state.replayStops[key]);
+  const { permission, model, problem } = ticket;
+  if (problem?.kind === "session-error") {
+    return <SessionError run={run} ticket={ticket} problem={problem} />;
+  }
+  const underWay = ticket.status === "running" || isAsking(ticket);
+  const stopButton = underWay && (
+    <Button
+      variant="outlined"
+      className="shrink-0"
+      onClick={() => stop(run.id, ticket.number)}
+    >
+      Stop this ticket
+    </Button>
+  );
+  if (!ticket.work || !recording) {
+    return (
+      <>
+        <NoSession />
+        {stopButton}
+      </>
+    );
+  }
   // Only a session still going on is replayed, asking or not. The recording
   // holds no request of its own, so that one stays below what has arrived.
-  const replayKey =
-    ticket.status === "running" || isAsking(ticket)
-      ? `${run.id}/${ticket.number}`
-      : null;
+  const replayKey = underWay ? key : null;
   const tokens = tokensFact(ticket.work.tokens);
 
   return (
     <>
-      <Session replayKey={replayKey} recording={recording}>
+      <Session
+        replayKey={replayKey}
+        recording={recording}
+        stoppedAt={problem?.kind === "stopped" ? stoppedAt : undefined}
+      >
         {permission && (
           <PermissionEntry
             sentence={permissionSentence(model, permission)}
@@ -44,6 +70,7 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
         <span className="text-text-muted">{tokens.label}</span>
         <FactValue fact={tokens} />
       </p>
+      {stopButton}
     </>
   );
 }
@@ -84,10 +111,13 @@ const nearEnd = 24;
 function Session({
   replayKey,
   recording,
+  stoppedAt,
   children,
 }: {
   replayKey: string | null;
   recording: Recording;
+  /** Where the developer ended it, if they did. */
+  stoppedAt: number | undefined;
   /** What stays below the recording. */
   children: ReactNode;
 }) {
@@ -111,7 +141,13 @@ function Session({
       }}
       className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-1"
     >
-      <SessionEntries entries={sessionAt(recording, elapsed)} />
+      <SessionEntries
+        entries={sessionAt(
+          recording,
+          stoppedAt ?? elapsed,
+          stoppedAt !== undefined,
+        )}
+      />
       {children}
     </section>
   );
