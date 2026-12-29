@@ -1,6 +1,8 @@
 // Invented data. It must stay consistent with what the integration spike found,
 // and the app marks it as example data. The sessions are the spike's own
-// recordings, so what they work on is not what the tickets describe.
+// recordings, so what they work on is not what the tickets describe. Nor can one
+// recording show all a ticket says happened: #21 replays the subagent, and not
+// the stopped turn.
 import type { Model, Run, Step } from "./run";
 
 export type Account = { name: "Claude" | "GitHub" | "Codex" } & (

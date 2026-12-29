@@ -2,6 +2,7 @@
 // The recordings are read from disk here; the app bundles them instead.
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import type { RecordingName } from "./run";
 import {
   nextArrival,
   readRecording,
@@ -9,16 +10,23 @@ import {
   sessionAt,
 } from "./session";
 
-/** One of the spike's real recordings, such as "claude/fix-bug". */
-function recording(name: `${"claude" | "codex"}/${string}`) {
+/** One of the spike's real recordings. */
+function recording(name: RecordingName) {
   const file = new URL(
     `../../../docs/research/agent-sessions/recordings/${name}.jsonl`,
     import.meta.url,
   );
-  return readRecording(
-    name.startsWith("claude") ? "Claude" : "Codex",
-    readFileSync(file, "utf8"),
-  );
+  return readRecording(name, readFileSync(file, "utf8"));
+}
+
+/**
+ * For what the spike did not try, so no real recording shows it: one made of
+ * these lines, arriving together.
+ */
+function invented(name: RecordingName, ...lines: object[]) {
+  const receivedAt = "2026-12-23T00:00:00.000Z";
+  const jsonl = lines.map((line) => JSON.stringify({ receivedAt, ...line }));
+  return readRecording(name, jsonl.join("\n"));
 }
 
 const kinds = (entries: SessionEntry[]) => entries.map((entry) => entry.kind);
@@ -81,7 +89,9 @@ test("a refused file edit failed, and says why", () => {
 test("an interrupted Claude command was stopped, which is no error", () => {
   const entries = sessionAt(recording("claude/interrupt"));
   expect(kinds(entries)).toEqual(["command", "message"]);
+  // What the SDK then tells the agent is not the command's output.
   expect(entries[0]).toMatchObject({ state: "stopped" });
+  expect(entries[0]).not.toHaveProperty("output");
 });
 
 test("a Claude session error is shown once, in the provider's words", () => {
@@ -150,4 +160,47 @@ test("the next arrival tells when there is more to show", () => {
   const session = recording("codex/continue");
   expect(nextArrival(session, 0)).toBeGreaterThan(0);
   expect(nextArrival(session, Number.POSITIVE_INFINITY)).toBeUndefined();
+});
+
+test("text cut off by an interrupt is not overwritten by the next", () => {
+  const stream = (event: object) => ({
+    event: { type: "stream_event", event },
+  });
+  const session = invented(
+    "claude/cut-off",
+    stream({ type: "message_start", message: { id: "one" } }),
+    stream({
+      type: "content_block_delta",
+      index: 0,
+      delta: { type: "text_delta", text: "Half a" },
+    }),
+    { host: { type: "interrupt_sent" } },
+    { event: { type: "system", subtype: "init" } },
+    {
+      event: {
+        type: "assistant",
+        message: { id: "two", content: [{ type: "text", text: "Next." }] },
+      },
+    },
+  );
+  expect(sessionAt(session)).toMatchObject([
+    { text: "Half a" },
+    { text: "Next." },
+  ]);
+});
+
+test("a stopped Codex command stays stopped, whatever arrives later", () => {
+  const item = (type: string, status: string) => ({
+    event: {
+      type,
+      item: { id: "item_0", type: "command_execution", status },
+    },
+  });
+  const session = invented(
+    "codex/late",
+    item("item.started", "in_progress"),
+    { host: { type: "interrupt_sent" } },
+    item("item.completed", "failed"),
+  );
+  expect(sessionAt(session)).toMatchObject([{ state: "stopped" }]);
 });

@@ -6,8 +6,8 @@ import {
 } from "@fletcher/core";
 import { useLayoutEffect, useRef } from "react";
 import { useAppStore } from "../../store";
+import { FactValue, tokensFact } from "./facts";
 import { SessionEntries } from "./SessionEntries";
-import { tokensFact } from "./TicketResult";
 import { useReplay } from "./useReplay";
 
 /** The Session tab of a ticket, with what it has used so far below. */
@@ -17,30 +17,17 @@ export function SessionView({ run, ticket }: { run: Run; ticket: Ticket }) {
     name ? state.recordings.get(name) : undefined,
   );
   if (!ticket.work || !recording) return <NoSession />;
+  // Only a session still going on is replayed.
+  const replayKey =
+    ticket.status === "running" ? `${run.id}/${ticket.number}` : null;
   const tokens = tokensFact(ticket.work.tokens);
 
   return (
     <>
-      {ticket.status === "running" ? (
-        <LiveSession
-          key={ticket.number}
-          replayKey={`${run.id}/${ticket.number}`}
-          recording={recording}
-        />
-      ) : (
-        <Scroller>
-          <SessionEntries entries={sessionAt(recording)} />
-        </Scroller>
-      )}
+      <Session replayKey={replayKey} recording={recording} />
       <p className="flex justify-between gap-3 border-border-hairline border-t pt-4">
         <span className="text-text-muted">{tokens.label}</span>
-        <span
-          className={`font-mono text-mono ${
-            tokens.missing ? "text-text-muted" : ""
-          }`}
-        >
-          {tokens.value}
-        </span>
+        <FactValue fact={tokens} />
       </p>
     </>
   );
@@ -50,27 +37,18 @@ export function NoSession() {
   return <p className="text-text-muted">No session to show yet.</p>;
 }
 
-/** A session still going on, shown as its recording arrives. */
-function LiveSession({
-  replayKey,
-  recording,
-}: {
-  replayKey: string;
-  recording: Recording;
-}) {
-  const elapsed = useReplay(replayKey, recording);
-  return (
-    <Scroller>
-      <SessionEntries entries={sessionAt(recording, elapsed)} />
-    </Scroller>
-  );
-}
-
 /** How near the end still counts as being at it. */
 const nearEnd = 24;
 
-/** Scrolls the entries, staying at the end as long as the developer is there. */
-function Scroller({ children }: { children: React.ReactNode }) {
+/** The entries, scrolled to the end as long as the developer is there. */
+function Session({
+  replayKey,
+  recording,
+}: {
+  replayKey: string | null;
+  recording: Recording;
+}) {
+  const elapsed = useReplay(replayKey, recording);
   const box = useRef<HTMLElement>(null);
   const atEnd = useRef(true);
   useLayoutEffect(() => {
@@ -90,7 +68,7 @@ function Scroller({ children }: { children: React.ReactNode }) {
       }}
       className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-1"
     >
-      {children}
+      <SessionEntries entries={sessionAt(recording, elapsed)} />
     </section>
   );
 }

@@ -61,7 +61,7 @@ function Entry({ entry }: { entry: SessionEntry }) {
       return (
         <Action
           word="Subagent"
-          subject={entry.task ?? "Codex does not say what it was asked to do."}
+          subject={entry.task ?? "What it was asked to do was not reported."}
         />
       );
     case "error":

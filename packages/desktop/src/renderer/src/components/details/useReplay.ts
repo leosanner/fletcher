@@ -4,13 +4,18 @@ import { useAppStore } from "../../store";
 
 /**
  * How many milliseconds of a session have passed, moving on as each of its
- * lines arrives, at the pace they were recorded.
+ * lines arrives, at the pace they were recorded. All of it has, without a key:
+ * it is over.
  */
-export function useReplay(key: string, recording: Recording) {
-  const start = useAppStore((state) => state.replayStarts[key]);
+export function useReplay(key: string | null, recording: Recording) {
+  const start = useAppStore((state) =>
+    key === null ? undefined : state.replayStarts[key],
+  );
   const startReplay = useAppStore((state) => state.startReplay);
   const [elapsed, setElapsed] = useState(0);
-  useEffect(() => startReplay(key), [key, startReplay]);
+  useEffect(() => {
+    if (key !== null) startReplay(key);
+  }, [key, startReplay]);
 
   useEffect(() => {
     if (start === undefined) return;
@@ -26,5 +31,5 @@ export function useReplay(key: string, recording: Recording) {
     return () => clearTimeout(timer);
   }, [start, recording]);
 
-  return elapsed;
+  return key === null ? Number.POSITIVE_INFINITY : elapsed;
 }

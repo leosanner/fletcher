@@ -61,7 +61,7 @@ test("a Codex session reads in the same view", async ({ page }) => {
   await expect(details).toContainText("#21Codex · gpt-6.2-sol");
   await expect(entries).toHaveCount(3);
   await expect(entries.nth(1)).toHaveText(
-    "SubagentCodex does not say what it was asked to do.",
+    "SubagentWhat it was asked to do was not reported.",
   );
   await expect(details).toContainText("TokensNot reported");
 });
