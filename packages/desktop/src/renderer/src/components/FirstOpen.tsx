@@ -5,7 +5,7 @@ import { StatusMark } from "./StatusMark";
 
 export function FirstOpen() {
   const accounts = useAppStore((state) => state.accounts);
-  const openRepository = useAppStore((state) => state.openRepository);
+  const enterRepository = useAppStore((state) => state.enterRepository);
 
   return (
     // `m-auto` centers the block and still lets a short window scroll to it.
@@ -17,7 +17,7 @@ export function FirstOpen() {
           already subscribe to. The repository needs no setup files.
         </p>
       </div>
-      <Button variant="filled" onClick={openRepository}>
+      <Button variant="filled" onClick={enterRepository}>
         Open repository
       </Button>
       <div className="flex w-full flex-col items-start">

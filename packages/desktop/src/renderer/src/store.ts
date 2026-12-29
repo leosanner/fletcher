@@ -158,6 +158,11 @@ type AppState = {
   showResult: boolean;
   resultShown: () => void;
   openRepository: () => void;
+  /** Opens it from the first screen, which goes with its button. */
+  enterRepository: () => void;
+  /** Set when the screen that opened the project is gone with its button. */
+  focusCanvas: boolean;
+  canvasFocused: () => void;
   selectRun: (id: string) => void;
   toggleSidebar: () => void;
 };
@@ -324,6 +329,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
       selectedRunId: state.selectedRunId ?? state.runs[0].id,
       newRunOpen: false,
     })),
+  enterRepository: () => {
+    get().openRepository();
+    set({ focusCanvas: true });
+  },
+  focusCanvas: false,
+  canvasFocused: () => set({ focusCanvas: false }),
   selectRun: (id) =>
     set((state) =>
       // What was open belongs to the run that is left.

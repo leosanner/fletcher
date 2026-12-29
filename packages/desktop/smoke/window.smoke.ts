@@ -123,7 +123,7 @@ test("the keyboard reaches every action, with a visible focus", async ({
   await tabTo(page, /^Open repository$/);
   await page.keyboard.press("Enter");
 
-  // Opening the example project removed the focused button.
+  // The focus is on the canvas, the button having gone with its screen.
   await page.getByRole("button", { name: "Collapse sidebar" }).focus();
   await tabTo(page, /^User invites/);
   await tabTo(page, /^Export to CSV/);
@@ -135,6 +135,20 @@ test("the keyboard reaches every action, with a visible focus", async ({
   await tabTo(page, /^Contact form/);
   await tabTo(page, /^New run$/);
   await tabTo(page, /^Open repository$/);
+});
+
+test("opening the project by keyboard leaves the focus on the canvas", async ({
+  page,
+}) => {
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Open repository" })
+    .focus();
+  await page.keyboard.press("Enter");
+  // The button is gone with its screen.
+  const canvas = page.getByRole("region", { name: "Canvas" });
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveCSS("outline-style", "solid");
 });
 
 test("the typefaces load from the app itself", async ({ app, page }) => {
