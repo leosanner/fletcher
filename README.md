@@ -22,7 +22,7 @@ To run the built app: `pnpm --filter @fletcher/desktop exec electron .`
 `pnpm test` runs both kinds of test:
 
 1. Vitest tests (`*.test.ts`).
-2. Playwright smoke tests (`packages/desktop/smoke/`) that launch the freshly built app and check what its window shows and does, and that the preload script loads. The windows stay hidden, but still need a graphical session.
+2. Playwright smoke tests (`packages/desktop/smoke/`) that launch the freshly built app and check what its window shows and does, and that the preload script loads. The windows stay hidden, except on CI, but still need a graphical session.
 
 To run one kind only: `pnpm exec vitest run`, or `pnpm build && pnpm --filter @fletcher/desktop test:smoke`.
 

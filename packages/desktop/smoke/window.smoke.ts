@@ -1,7 +1,7 @@
 // The functions passed to `page.evaluate` run in the page.
 /// <reference lib="dom" />
 import { expect } from "@playwright/test";
-import { boxOf, openRepository, tabTo, test } from "./app";
+import { boxOf, hidden, openRepository, tabTo, test } from "./app";
 
 test("the built app opens a window showing the first screen", async ({
   app,
@@ -203,6 +203,7 @@ test("the screens stay usable at 1200 by 800", async ({ app, page }) => {
 });
 
 test("a test run keeps the window out of the way", async ({ app, page }) => {
+  test.skip(!hidden, "CI shows the window on its virtual screen");
   await page.getByRole("heading").waitFor();
   const state = await app.evaluate(({ app, BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0];

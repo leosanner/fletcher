@@ -8,6 +8,12 @@ import {
   type Page,
 } from "@playwright/test";
 
+/**
+ * A test run must not interrupt anyone, so the window is never shown. CI has
+ * only a virtual screen, and there a hidden window makes Linux tests time out.
+ */
+export const hidden = !process.env.CI;
+
 /** The built app, launched afresh for each test, and its window's page. */
 export const test = base.extend<{ app: ElectronApplication }>({
   // Playwright reads the fixtures a fixture needs from this pattern: none here.
@@ -17,11 +23,10 @@ export const test = base.extend<{ app: ElectronApplication }>({
     delete process.env.ELECTRON_RENDERER_URL;
     const app = await _electron.launch({
       args: [join(import.meta.dirname, "..")],
-      // The window is never shown: a test run must not interrupt anyone.
-      env: { ...process.env, FLETCHER_HIDDEN_WINDOW: "1" } as Record<
-        string,
-        string
-      >,
+      env: {
+        ...process.env,
+        FLETCHER_HIDDEN_WINDOW: hidden ? "1" : "0",
+      } as Record<string, string>,
     });
     await use(app);
     await app.close();

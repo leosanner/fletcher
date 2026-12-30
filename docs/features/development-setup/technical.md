@@ -54,7 +54,7 @@ Smoke tests use their own suffix so Vitest does not pick them up. Each one launc
 
 ### Hidden window
 
-The tests launch the app with `FLETCHER_HIDDEN_WINDOW=1`:
+The tests launch the app with `FLETCHER_HIDDEN_WINDOW=1`, except when `CI` is set. On Linux a hidden window makes some tests more than ten times slower, enough to time out, and CI has only a virtual screen, so there the window is shown and the test that checks it stays hidden is skipped:
 
 | | Normal launch | Hidden |
 |---|---|---|
@@ -77,4 +77,4 @@ The virtual screen is larger than the window, so that it opens at its full size.
 
 ## Known limitations
 
-- The CI workflow has passed on earlier pull requests, but not yet with the screen size setting.
+- On Linux outside CI, the hidden window makes some smoke tests time out. Set `CI=1` to show it.
