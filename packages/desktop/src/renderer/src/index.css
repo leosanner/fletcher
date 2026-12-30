@@ -1,1 +1,84 @@
 @import "tailwindcss";
+@import "@xyflow/react/dist/base.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+
+/*
+ * The design tokens, named after the Figma variables and text styles. Tailwind's
+ * own colors, sizes, shadows and radii are removed: lines are 1px, corners are
+ * square, and neon colors only ever show a status.
+ */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --shadow-*: initial;
+  --radius-*: initial;
+
+  --color-bg-base: #000000;
+  --color-bg-raised: #1f1f1f;
+  --color-border-hairline: #383838;
+  --color-border-muted: #5c5c5c;
+  --color-border-strong: #ffffff;
+  --color-text-primary: #ffffff;
+  --color-text-muted: #ababab;
+  --color-text-on-fill: #000000;
+  --color-status-running: #1fc3ff;
+  --color-status-done: #39ff14;
+  --color-status-waiting: #fff01f;
+
+  --font-sans: "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --text-display: 28px;
+  --text-display--line-height: 32px;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.01em;
+  --text-heading: 18px;
+  --text-heading--line-height: 22px;
+  --text-heading--font-weight: 600;
+  --text-heading--letter-spacing: -0.01em;
+  --text-title: 14px;
+  --text-title--line-height: 18px;
+  --text-title--font-weight: 500;
+  --text-body: 13px;
+  --text-body--line-height: 19px;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--font-weight: 500;
+  --text-mono: 12px;
+  --text-mono--line-height: 18px;
+  --text-mono-small: 11px;
+  --text-mono-small--line-height: 14px;
+}
+
+@layer base {
+  body {
+    @apply bg-bg-base font-sans text-body text-text-primary;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-border-strong);
+    outline-offset: 2px;
+  }
+}
+
+/* React Flow asks for its attribution to stay; this only quiets it. */
+.react-flow {
+  color-scheme: dark;
+  --xy-background-color: var(--color-bg-base);
+  --xy-attribution-background-color: transparent;
+}
+
+.react-flow__attribution a {
+  @apply font-mono text-mono-small text-text-muted;
+}

@@ -1,5 +1,13 @@
 # Changelog: Development setup
 
+## 2026-12-30: UI design
+
+- Spec: #18 (milestone "UI design")
+- Tickets: #19, #20, #21, #22, #23, #24, #25, #26, #27
+- The app now opens on the [run screens](../run-screens/README.md), at 1440 by 900.
+- Smoke tests cover the screens and run without showing a window or taking the focus.
+- CI gives the tests a 1920x1080 virtual screen.
+
 ## 2026-12-22: Project setup
 
 - Spec: #2 (milestone "Project setup")

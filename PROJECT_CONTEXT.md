@@ -57,6 +57,7 @@ Each step or role has its own provider and model. The workflow sets the defaults
 - Unblocked tickets run in parallel, each in its own git worktree, and are merged into the spec's branch. The maximum in parallel is configurable; 1 means sequential.
 - A separate orchestrator session judges each implementer's report.
 - A failed ticket is retried once, then Fletcher asks the user. Tickets that depend on it wait; unrelated ones continue.
+- Skipping a ticket also skips the tickets that depend on it, after Fletcher names them and the user confirms. Skipped tickets stay open on GitHub and are listed in the PR.
 
 ### Canvas and Observability
 

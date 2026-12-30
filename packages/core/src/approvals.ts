@@ -1,0 +1,78 @@
+// The approvals before implementation: of the PRD, and of the ticket map with
+// the models that build it.
+import { startReady } from "./implementation";
+import type { BuildSettings, Model, Run, Ticket } from "./run";
+import { sendBack, stepStatus, withStep } from "./steps";
+
+/** Sends the PRD back with what to change. */
+export const askForChanges = (run: Run, note: string): Run =>
+  sendBack(run, "prd", "PRD", note);
+
+/** The PRD is agreed on, and is now split into tickets. */
+export function approvePrd(run: Run): Run {
+  if (stepStatus(run, "PRD") !== "waiting") return run;
+  const done = withStep(run, "PRD", {
+    status: "done",
+    summary: run.prd && `Spec #${run.prd.spec}`,
+  });
+  return withStep(done, "Tickets", { status: "running" });
+}
+
+/** The tickets are cut, and their map waits for the developer. */
+export function proposeTickets(
+  run: Run,
+  tickets: Pick<Ticket, "number" | "title" | "whatToBuild" | "blockedBy">[],
+  buildSettings: BuildSettings,
+): Run {
+  const proposed: Run = {
+    ...run,
+    buildSettings,
+    tickets: tickets.map((ticket) => ({
+      ...ticket,
+      status: "blocked",
+      model: buildSettings.implementer,
+    })),
+  };
+  return withStep(proposed, "Tickets", {
+    status: "waiting",
+    summary: "Approve map",
+  });
+}
+
+/** What to change of who builds the tickets, and how. */
+export type BuildChange = { orchestrator?: Model } & Partial<BuildSettings>;
+
+/** Changes who orchestrates and implements, while the map waits. */
+export function chooseBuildSettings(
+  run: Run,
+  { orchestrator, ...change }: BuildChange,
+): Run {
+  if (!run.buildSettings || stepStatus(run, "Tickets") !== "waiting")
+    return run;
+  const buildSettings = { ...run.buildSettings, ...change };
+  return {
+    ...run,
+    buildSettings,
+    orchestrator: {
+      ...run.orchestrator,
+      model: orchestrator ?? run.orchestrator.model,
+    },
+    tickets: run.tickets.map((ticket) => ({
+      ...ticket,
+      model: buildSettings.implementer,
+    })),
+  };
+}
+
+export function approveTicketMap(run: Run): Run {
+  if (stepStatus(run, "Tickets") !== "waiting") return run;
+  const approved = withStep(
+    withStep(run, "Tickets", {
+      status: "done",
+      summary: `${run.tickets.length} created`,
+    }),
+    "Implementation",
+    { status: "running" },
+  );
+  return startReady(approved);
+}

@@ -4,11 +4,11 @@
 
 | Module | Responsibility |
 |---|---|
-| `packages/core` (`@fletcher/core`) | Logic with no Electron dependency. Exports only `productName`. Consumed as TypeScript source, with no build step of its own. |
-| `packages/desktop` main (`src/main`) | Creates the window and loads the page. |
+| `packages/core` (`@fletcher/core`) | Logic with no Electron or React dependency: the run and its transitions, the ticket map layout, session reading and the example data. Uses Zod. Consumed as TypeScript source, with no build step of its own. |
+| `packages/desktop` main (`src/main`) | Creates the window (content size 1440 by 900), loads the page and refuses to open other windows. |
 | `packages/desktop` preload (`src/preload`) | Wired into the window but empty: no IPC yet. It is the intended only route from the page to the main process. |
-| `packages/desktop` renderer (`src/renderer`) | React page styled with Tailwind CSS. |
-| `packages/desktop/smoke` | Playwright smoke test of the built app. |
+| `packages/desktop` renderer (`src/renderer`) | The React [run screens](../run-screens/technical.md), styled with Tailwind CSS. |
+| `packages/desktop/smoke` | Playwright smoke tests of the built app. |
 
 Both packages extend `tsconfig.base.json` (strict mode). The desktop app typechecks in two passes: `tsconfig.node.json` (main, preload, smoke test, config files) and `tsconfig.web.json` (renderer).
 
@@ -23,8 +23,8 @@ sequenceDiagram
   Main->>Main: create window
   Main->>Renderer: load page (dev server URL or built file)
   Main->>Preload: run before the page
-  Renderer->>Core: import productName
-  Core-->>Renderer: "Fletcher"
+  Renderer->>Core: import logic and example data
+  Core-->>Renderer: runs, transitions
 ```
 
 `electron-vite dev` sets `ELECTRON_RENDERER_URL`, so the main process loads the page from the dev server. Without it, the page is loaded from the build on disk. Closing all windows quits the app, except on macOS.
@@ -50,7 +50,17 @@ Development and CI tooling run on the Node version in `.nvmrc` (26). The main an
 | Vitest | `*.test.ts` | `pnpm exec vitest run` |
 | Smoke | `packages/desktop/smoke/*.smoke.ts` | `pnpm build && pnpm --filter @fletcher/desktop test:smoke` |
 
-Smoke tests use their own suffix so Vitest does not pick them up. The smoke test removes `ELECTRON_RENDERER_URL`, launches the built app, checks for the "Fletcher" heading, then reloads the window and checks that the preload script raised no error. `test:smoke` does not build: run it alone only after `pnpm build`.
+Smoke tests use their own suffix so Vitest does not pick them up. Each one launches the built app afresh, with `ELECTRON_RENDERER_URL` removed, and checks what the developer sees; one also reloads the window and checks that the preload script raised no error. `test:smoke` does not build: run it alone only after `pnpm build`.
+
+### Hidden window
+
+The tests launch the app with `FLETCHER_HIDDEN_WINDOW=1`, except when `CI` is set. On Linux a hidden window makes some tests more than ten times slower, enough to time out, and CI has only a virtual screen, so there the window is shown and the test that checks it stays hidden is skipped:
+
+| | Normal launch | Hidden |
+|---|---|---|
+| Window | shown | never shown |
+| macOS activation policy | default | `prohibited`: no focus, no Dock icon |
+| Background throttling | on | off, so timers and animation frames keep their pace |
 
 ## CI
 
@@ -60,11 +70,11 @@ Smoke tests use their own suffix so Vitest does not pick them up. The smoke test
 flowchart LR
   A["pnpm install --frozen-lockfile"] --> B["pnpm typecheck"]
   B --> C["pnpm lint"]
-  C --> D["xvfb-run pnpm test"]
+  C --> D["xvfb-run pnpm test, 1920x1080 screen"]
 ```
 
-A failing step stops the job. Node comes from `.nvmrc` and pnpm from `packageManager`.
+The virtual screen is larger than the window, so that it opens at its full size. A failing step stops the job. Node comes from `.nvmrc` and pnpm from `packageManager`.
 
 ## Known limitations
 
-- The CI workflow has not yet been verified on a pull request.
+- On Linux outside CI, the hidden window makes some smoke tests time out. Set `CI=1` to show it.
