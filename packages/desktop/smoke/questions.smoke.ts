@@ -177,6 +177,8 @@ test("the project of the new run can be chosen by keyboard", async ({
   await page.keyboard.press("Enter");
   const option = page.getByRole("option", { name: "landing-site" });
   await expect(option).toBeVisible();
+  // Until the list has taken the focus, it misses the keys.
+  await expect(page.getByRole("option", { name: "acme-store" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(option).toBeFocused();
   await page.keyboard.press("Enter");
